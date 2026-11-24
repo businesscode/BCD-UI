@@ -182,6 +182,7 @@ public class UploadControl implements AutoCloseable
         userComment = rs.getString(sqlEngine.getIndex("userComment"));
         importColumnCount = rs.getInt(sqlEngine.getIndex("columnCount"));
         importRowCount = rs.getInt(sqlEngine.getIndex("rowCount"));
+        formulaCellCount = rs.getInt(sqlEngine.getIndex("formulaCells"));
 
         final String decimalSeparatorDb = rs.getString(sqlEngine.getIndex("decimalSeparator"));
         decimalSeparator = decimalSeparatorDb != null && !decimalSeparatorDb.isEmpty() ? decimalSeparatorDb.charAt(0): null;
@@ -242,6 +243,7 @@ public class UploadControl implements AutoCloseable
       psSetOrNull(ps, sqlEngine.getIndex("userComment"), userComment);
       psSetOrNull(ps, sqlEngine.getIndex("columnCount"), importColumnCount);
       psSetOrNull(ps, sqlEngine.getIndex("rowCount"), importRowCount);
+      psSetOrNull(ps, sqlEngine.getIndex("formulaCells"), formulaCellCount);
 
       psSetOrNull(ps, sqlEngine.getIndex("hasHeaderRow"), hasHeaderRow);
       psSetOrNull(ps, sqlEngine.getIndex("decimalSeparator"), decimalSeparator);
@@ -530,6 +532,19 @@ public class UploadControl implements AutoCloseable
     changed = true;
   }
 
+  /**
+   * @return Number of cells holding an Excel formula (bcd_dataupload_control.formulaCells), 0 for CSV.
+   *   The cells are listed per row in bcd_dataupload_rowcol.formulaCols
+   */
+  public int getFormulaCellCount() {
+    return formulaCellCount;
+  }
+
+  public void setFormulaCellCount(int formulaCellCount) {
+    this.formulaCellCount = formulaCellCount;
+    changed = true;
+  }
+
   public String getTargetBs() {
     return targetBs;
   }
@@ -570,6 +585,7 @@ public class UploadControl implements AutoCloseable
   // Known after step into bcd_dataupload_rowcol
   private int importColumnCount;
   private int importRowCount;
+  private int formulaCellCount;
 
   // Date format
   private Boolean hasHeaderRow;
@@ -603,7 +619,7 @@ public class UploadControl implements AutoCloseable
 
   private static final String selectSql =
       "#set( $uc = $bindings.bcd_dataupload_control ) "+
-      " SELECT $uc.uploadId, $uc.sourceName, $uc.userId, $uc.userComment, $uc.rowCount, $uc.columnCount," +
+      " SELECT $uc.uploadId, $uc.sourceName, $uc.userId, $uc.userComment, $uc.rowCount, $uc.columnCount, $uc.formulaCells," +
       "  $uc.hasHeaderRow, $uc.decimalSeparator, $uc.dateFormat, " +
       "  $uc.delimiter, $uc.columnStartings, $uc.encoding, $uc.quoteChar, " +
       "  $uc.sheetName, $uc.sheetRange, " +
@@ -622,7 +638,7 @@ public class UploadControl implements AutoCloseable
   private static final String updateSql =
       "#set( $uc = $bindings.bcd_dataupload_control ) "+
       " UPDATE $uc.plainTableName" +
-      "  SET $uc.sourceName_ = ?, $uc.userId_ = ?, $uc.userComment_ = ?, $uc.rowCount_ = ?, $uc.columnCount_ = ?," +
+      "  SET $uc.sourceName_ = ?, $uc.userId_ = ?, $uc.userComment_ = ?, $uc.rowCount_ = ?, $uc.columnCount_ = ?, $uc.formulaCells_ = ?," +
       "  $uc.hasHeaderRow_ = ?, $uc.decimalSeparator_ = ?, $uc.dateFormat_ = ?, " +
       "  $uc.delimiter_ = ?, $uc.columnStartings_ = ?, $uc.encoding_ = ?, $uc.quoteChar_ = ?, " +
       "  $uc.sheetName_ = ?, $uc.sheetRange_ = ?, " +

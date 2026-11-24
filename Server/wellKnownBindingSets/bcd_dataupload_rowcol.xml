@@ -18,6 +18,8 @@
 
   <C id="uploadId"  isKey="true"><Column>UPLOAD_ID</Column></C>
   <C id="rowNumber" isKey="true"><Column>ROW_NUMBER</Column></C>
+  <!-- Comma separated numbers n of the col_n holding an Excel formula (cached result is in col_n), NULL if none -->
+  <C id="formulaCols"><Column>FORMULA_COLS</Column></C>
 
   <C id="col_1"><Column>COL_1</Column></C>
   <C id="col_2"><Column>COL_2</Column></C>

@@ -110,6 +110,14 @@ abstract class Xls2RowCol {
 
   abstract void nextCell(String value);
 
+  /**
+   * Like {@link #nextCell(String)}, with the information whether the cell holds a formula (value is then its cached result)
+   * Default ignores isFormula
+   */
+  void nextCell(String value, boolean isFormula) {
+    nextCell(value);
+  }
+
   private class RecordProcessor implements HSSFListener {
     /**
      * Main HSSFListener method, processes events, and outputs the CSV as the file is processed.
@@ -122,6 +130,7 @@ abstract class Xls2RowCol {
       int thisRow = -1;
       int thisColumn = -1;
       String thisStr = null;
+      boolean thisIsFormula = false;
 
       switch (record.getSid()) {
       case BoundSheetRecord.sid:
@@ -175,6 +184,7 @@ abstract class Xls2RowCol {
 
         thisRow = frec.getRow();
         thisColumn = frec.getColumn();
+        thisIsFormula = true;
 
         if (outputFormulaValues) {
           if (Double.isNaN(frec.getValue())) {
@@ -197,6 +207,7 @@ abstract class Xls2RowCol {
           thisStr = srec.getString();
           thisRow = nextRow;
           thisColumn = nextColumn;
+          thisIsFormula = true;
           outputNextStringRecord = false;
         }
         break;
@@ -266,7 +277,7 @@ abstract class Xls2RowCol {
 
       // If we got something to print out, do so
       if (thisStr != null) {
-        nextCell(thisStr.isEmpty() ? null : thisStr); // write NULLs for empty strings (not handled before)
+        nextCell(thisStr.isEmpty() ? null : thisStr, thisIsFormula); // write NULLs for empty strings (not handled before)
       }
 
       // Update column and row count

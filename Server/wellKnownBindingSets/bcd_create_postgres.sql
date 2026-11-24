@@ -256,6 +256,7 @@ CREATE TABLE bcd_dataupload_control
    file_blob          bytea           NOT NULL,
    column_count       integer,
    row_count          integer,
+   formula_cells      integer,
    decimal_separator  char(1),
    has_header_row     char(1),
    date_format        varchar(16),
@@ -285,6 +286,7 @@ CREATE TABLE bcd_dataupload_rowcol
 (
    upload_id   varchar(128)    NOT NULL,
    row_number  integer         NOT NULL,
+   formula_cols varchar(1000),
    col_1       varchar(4000),
    col_2       varchar(4000),
    col_3       varchar(4000),

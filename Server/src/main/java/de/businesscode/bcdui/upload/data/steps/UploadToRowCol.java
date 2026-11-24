@@ -35,12 +35,20 @@ import de.businesscode.util.jdbc.Closer;
 
 /**
  * Base class for inserting a file available as BLOB column- and cell wise to bcd_dataupload_rowcol
+ * <p>
+ * The BindingItem {@value #FORMULA_COLS_BI} of bcd_dataupload_rowcol receives per row the comma separated
+ * column numbers (1-based, matching col_n) of cells holding an Excel formula, for example "5,6,9", or NULL if there are none.
+ * The cells themselves hold the formula's cached result.
+ * The number of formula cells of the upload is set to bcd_dataupload_control.formulaCells as a summary.
  */
 public class UploadToRowCol implements IUploadStep, IUploadToRowColCallback
 {
   public static String STEP_ID = "BCD_UPLOAD_TOROWCOL";
 
-  public static final int NON_DATA_COLUMNS = 2; // uploadId and rowNumber
+  public static final int NON_DATA_COLUMNS = 2; // uploadId and rowNumber, formulaCols is handled separately
+
+  /** BindingItem of bcd_dataupload_rowcol holding the column numbers of formula cells, see class description */
+  public static final String FORMULA_COLS_BI = "formulaCols";
 
   protected final UploadControl uc;
   protected final String uploadId;
@@ -52,6 +60,9 @@ public class UploadToRowCol implements IUploadStep, IUploadToRowColCallback
   private PreparedStatement insertPs = null; 
   private int targetCols = 0;
   private final List<String> rowData = new ArrayList<>();
+  private final StringBuilder rowFormulaCols = new StringBuilder();
+  private int rowFormulaCellCount = 0;
+  private int formulaCellCount = 0;
   private final IUploadToRowColParser uploadToRowColImpl;
 
   /**
@@ -98,9 +109,10 @@ public class UploadToRowCol implements IUploadStep, IUploadToRowColCallback
     // Update upload control
     uc.setImportColumnCount(targetCols - NON_DATA_COLUMNS);
     uc.setImportRowCount(rowNumber - 1);
+    uc.setFormulaCellCount(formulaCellCount);
 
     // Add add a step
-    uc.addStepResult(STEP_ID, UploadControl.ReturnCode.OK, new JsonLiteral().set("rows", rowNumber-1).set("columns", targetCols).toJSONString());
+    uc.addStepResult(STEP_ID, UploadControl.ReturnCode.OK, new JsonLiteral().set("rows", rowNumber-1).set("columns", targetCols).set("formulaCells", formulaCellCount).toJSONString());
   }
 
   /**
@@ -110,7 +122,22 @@ public class UploadToRowCol implements IUploadStep, IUploadToRowColCallback
    */
   @Override
   public void nextCell(String value) throws SQLException {
+    nextCell(value, false);
+  }
+
+  /**
+   * Expects consecutive cells, null is allowed for value
+   * @param value
+   * @param isFormula true if the cell holds a formula, value is then its cached result
+   * @throws SQLException
+   */
+  @Override
+  public void nextCell(String value, boolean isFormula) throws SQLException {
     rowData.add(value);
+    if (isFormula) {
+      rowFormulaCols.append(rowFormulaCols.length() > 0 ? "," : "").append(rowData.size());
+      rowFormulaCellCount++;
+    }
   }
 
   /**
@@ -120,6 +147,8 @@ public class UploadToRowCol implements IUploadStep, IUploadToRowColCallback
   @Override
   public void startLine() throws SQLException {
     rowData.clear();
+    rowFormulaCols.setLength(0);
+    rowFormulaCellCount = 0;
   }
 
   /**
@@ -128,7 +157,8 @@ public class UploadToRowCol implements IUploadStep, IUploadToRowColCallback
    */
   @Override
   public void endLine() throws Exception {
-    
+    formulaCellCount += rowFormulaCellCount;
+
     // If the statement is too short (does not hold enough data columns),
     // execute it so far and get a longer one
     getInsertStmt(rowData.size());
@@ -137,6 +167,10 @@ public class UploadToRowCol implements IUploadStep, IUploadToRowColCallback
     int cellIndex = 1;
     insertPs.setString(cellIndex++, uploadId);
     insertPs.setInt(cellIndex++, rowNumber);
+    if (rowFormulaCols.length() == 0)
+      insertPs.setNull(cellIndex++, Types.VARCHAR);
+    else
+      insertPs.setString(cellIndex++, rowFormulaCols.toString());
     for( String value: rowData ) {
       if(value == null) {
         insertPs.setNull(cellIndex++, Types.VARCHAR);
@@ -146,7 +180,7 @@ public class UploadToRowCol implements IUploadStep, IUploadToRowColCallback
     }
 
     // Append possible missing trailing cells
-    while(cellIndex <= targetCols) {
+    while(cellIndex <= targetCols + 1) { // + 1 for formulaCols
       insertPs.setNull(cellIndex++, Types.VARCHAR);
     }
 
@@ -200,7 +234,7 @@ public class UploadToRowCol implements IUploadStep, IUploadToRowColCallback
     StandardBindingSet rowColBs = Bindings.getInstance().get("bcd_dataupload_rowcol", null);
     Collection<BindingItem> bItems = rowColBs.getBindingItems();
     StringBuilder insertStmtSb = new StringBuilder(insertRowColSqlFragment);
-    StringBuilder insertStmtSbHv = new StringBuilder("(?, ?");
+    StringBuilder insertStmtSbHv = new StringBuilder("(?, ?, ?");
     targetCols = NON_DATA_COLUMNS;
     for(BindingItem bItem: bItems) {
       if( bItem.getId().startsWith("col_") ) {
@@ -228,7 +262,7 @@ public class UploadToRowCol implements IUploadStep, IUploadToRowColCallback
   // dont use aliases for INSERTs ( PostgreSQL )
   private static final String insertRowColSqlFragment =
       "#set( $k = $bindings.bcd_dataupload_rowcol ) "+
-      "INSERT INTO $k.plainTableName ($k.uploadId_, $k.rowNumber_";
+      "INSERT INTO $k.plainTableName ($k.uploadId_, $k.rowNumber_, $k.formulaCols_";
 
 }
 
@@ -269,4 +303,12 @@ interface IUploadToRowColCallback {
    * @throws SQLException
    */
   void nextCell(String value) throws SQLException;
+
+  /**
+   * Expects consecutive cells, null is allowed for value
+   * @param value
+   * @param isFormula true if the cell holds a formula, value is then its cached result
+   * @throws SQLException
+   */
+  void nextCell(String value, boolean isFormula) throws SQLException;
 }

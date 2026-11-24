@@ -37,6 +37,7 @@ import org.apache.poi.xssf.eventusermodel.XSSFSheetXMLHandler;
 import org.apache.poi.xssf.eventusermodel.XSSFSheetXMLHandler.SheetContentsHandler;
 import org.apache.poi.xssf.model.StylesTable;
 import org.apache.poi.xssf.usermodel.XSSFComment;
+import org.xml.sax.Attributes;
 import org.xml.sax.ContentHandler;
 import org.xml.sax.InputSource;
 import org.xml.sax.SAXException;
@@ -57,6 +58,8 @@ public class UploadToRowColExcel implements IUploadToRowColParser, SheetContents
   private int currentCol = -1;
   private String startCell = null;
   private String endCell = null;
+  /** True while the xlsx parser is inside a cell having a formula element, see {@link #processSheet} */
+  private boolean currentCellIsFormula = false;
 
   protected final UploadControl uc;
   protected final UploadToRowCol uploadToRowCol;
@@ -166,7 +169,7 @@ public class UploadToRowColExcel implements IUploadToRowColParser, SheetContents
         uploadToRowCol.nextCell(null);
       }
       currentCol = thisCol;
-      uploadToRowCol.nextCell(formattedValue);
+      uploadToRowCol.nextCell(formattedValue, currentCellIsFormula);
     } catch (SQLException e) {
       // We can only throw a RuntimeException here because SheetContentsHandler does not allow full Exceptions
       throw new RuntimeException(e);
@@ -197,8 +200,13 @@ public class UploadToRowColExcel implements IUploadToRowColParser, SheetContents
 
       @Override
       void nextCell(String value) {
+        nextCell(value, false);
+      }
+
+      @Override
+      void nextCell(String value, boolean isFormula) {
         try {
-          uploadToRowCol.nextCell(value);
+          uploadToRowCol.nextCell(value, isFormula);
         } catch (SQLException e) {
           throw new RuntimeException(e);
         }
@@ -273,10 +281,21 @@ public class UploadToRowColExcel implements IUploadToRowColParser, SheetContents
 
     /**
      * Parse the file and output with the help of sheetHandler (which is this)
+     * SheetContentsHandler does not tell whether a cell is a formula, so we watch for the formula element &lt;f&gt;,
+     * which comes before the cell's value &lt;v&gt; and thus before the cell() callback
      */
     InputSource sheetSource = new InputSource(sheetInputStream);
-    XMLReader sheetParser = XMLHelper.newXMLReader(); 
-    ContentHandler handler = new XSSFSheetXMLHandler( styles, null, strings, sheetHandler, formatter, false);
+    XMLReader sheetParser = XMLHelper.newXMLReader();
+    ContentHandler handler = new XSSFSheetXMLHandler( styles, null, strings, sheetHandler, formatter, false) {
+      @Override
+      public void startElement(String uri, String localName, String qName, Attributes attributes) throws SAXException {
+        if ("c".equals(localName))
+          currentCellIsFormula = false;
+        else if ("f".equals(localName))
+          currentCellIsFormula = true;
+        super.startElement(uri, localName, qName, attributes);
+      }
+    };
     sheetParser.setContentHandler(handler);
     sheetParser.parse(sheetSource);
   }

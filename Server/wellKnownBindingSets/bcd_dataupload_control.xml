@@ -30,6 +30,8 @@
   <!-- Format of the uploaded data -->
   <C id="columnCount" caption="Columns" type-name="INTEGER"><Column>COLUMN_COUNT</Column></C>
   <C id="rowCount" caption="Rows" type-name="INTEGER"><Column>ROW_COUNT</Column></C>
+  <!-- Number of cells holding an Excel formula, details per row in bcd_dataupload_rowcol.formulaCols -->
+  <C id="formulaCells" caption="Formula cells" type-name="INTEGER"><Column>FORMULA_CELLS</Column></C>
   <C id="hasHeaderRow" caption="Has header" type-name="BOOLEAN"><Column>HAS_HEADER_ROW</Column></C>
   <C id="decimalSeparator" caption="Dec. sep." type-name="CHAR"><Column>DECIMAL_SEPARATOR</Column></C>
   <C id="dateFormat" caption="Date format"><Column>DATE_FORMAT</Column></C>
