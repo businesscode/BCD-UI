@@ -50,6 +50,7 @@ import de.businesscode.sqlengine.SQLEngine;
 import de.businesscode.util.StandardNamespaceContext;
 import de.businesscode.util.Utils;
 import de.businesscode.util.jdbc.Closer;
+import de.businesscode.util.jdbc.DatabaseCompatibility;
 import de.businesscode.util.xml.SecureXmlFactory;
 
 /**
@@ -449,7 +450,8 @@ public class UploadControl implements AutoCloseable
       ps.setString(1, uploadId);
       rs = ps.executeQuery();
       if(rs.next()) {
-        fileBlobIs = rs.getBinaryStream(1);
+        // Database independent access, content is fully read, so the stream stays valid after rs is closed
+        fileBlobIs = DatabaseCompatibility.getInstance().getBlobInputStream("bcd_dataupload_control", rs, 1);
       }
     } finally {
       Closer.closeAllSQLObjects(rs, ps);
