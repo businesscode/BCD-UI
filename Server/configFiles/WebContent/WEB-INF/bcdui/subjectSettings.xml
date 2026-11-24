@@ -55,6 +55,23 @@
       </BindingItems>
     </SubjectFilterType>
 
+    <!-- SubjectFilter Types for the data upload tables bcd_dataupload_*, see BCD-UI/Server/wellKnownBindingSets -->
+    <!-- Users see their own uploads, the value is set at login -->
+    <SubjectFilterType name="bcdUploadOwner" type="bcd_userId:userId" mode="R">
+      <Caption>Own data uploads</Caption>
+      <BindingItems>
+        <C bRef="bcdUploadOwner"/>
+      </BindingItems>
+    </SubjectFilterType>
+
+    <!-- Users with bcdUploadTarget:<target BindingSet> see all uploads into that target, bcdUploadTarget:* all uploads -->
+    <SubjectFilterType name="bcdUploadTarget" mode="R">
+      <Caption>Data uploads per target</Caption>
+      <BindingItems>
+        <C bRef="bcdUploadTarget"/>
+      </BindingItems>
+    </SubjectFilterType>
+
   </SubjectFilterTypes>
 
   <Authentication>

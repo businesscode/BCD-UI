@@ -29,6 +29,9 @@
       <ImportItem name="uc_targetBs"><BindingItemRef name="targetBs"/></ImportItem>
       <ImportItem name="uc_columnCount"><BindingItemRef name="columnCount"/></ImportItem>
       <ImportItem name="uc_rowCount"><BindingItemRef name="rowCount"/></ImportItem>
+      <!-- For the SubjectFilters, userId above is the user who ran the step, not the uploader -->
+      <ImportItem name="bcdUploadOwner"><BindingItemRef name="bcdUploadOwner"/></ImportItem>
+      <ImportItem name="bcdUploadTarget"><BindingItemRef name="bcdUploadTarget"/></ImportItem>
     </Imports>
     <Condition>
     <IsEqual>
@@ -37,5 +40,15 @@
     </IsEqual>
     </Condition>
   </Relation>
+
+  <!-- Same visibility as the upload in bcd_dataupload_control, not writable via WrsServlet -->
+  <SubjectSettings>
+    <SubjectFilters>
+      <Or>
+        <SubjectFilter type="bcdUploadOwner"/>
+        <SubjectFilter type="bcdUploadTarget"/>
+      </Or>
+    </SubjectFilters>
+  </SubjectSettings>
 
 </BindingSet>

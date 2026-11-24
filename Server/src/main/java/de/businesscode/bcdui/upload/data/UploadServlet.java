@@ -53,11 +53,29 @@ import de.businesscode.bcdui.upload.data.steps.UploadNormalization;
 import de.businesscode.bcdui.upload.data.steps.UploadToRowCol;
 import de.businesscode.sqlengine.SQLEngine;
 import java.sql.PreparedStatement;
+import java.io.StringReader;
+import java.sql.ResultSet;
+
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.xml.sax.InputSource;
+
+import de.businesscode.bcdui.web.wrs.RequestOptions;
+import de.businesscode.bcdui.wrs.IRequestOptions;
+import de.businesscode.bcdui.wrs.load.DataLoader;
+import de.businesscode.bcdui.wrs.load.IDataWriter;
+import de.businesscode.bcdui.wrs.load.ISqlGenerator;
+import de.businesscode.bcdui.wrs.load.Wrq2Sql;
+import de.businesscode.util.StandardNamespaceContext;
+import de.businesscode.util.xml.SecureXmlFactory;
 
 /**
  * Entry point for all data data upload related steps, supports POST and PUT.
  * A new upload needs at least one target BindingSet in {@value #PARAM_NAME_TARGETBS} the user may upload into, see {@link UploadTargets},
  * a GET with {@value #PARAM_NAME_TARGETS} returns these BindingSets.
+ * Only logged-in users are served (401 otherwise). An existing upload can only be accessed by the user who uploaded it
+ * or by users with permission bcdUploadTarget:&lt;target BindingSet&gt; or bcdUploadTarget:*, otherwise it is answered as not existing (404).
+ * This follows the SubjectFilters of the bcd_dataupload_* BindingSets, which apply to reading them via WrsServlet as well, see {@link #mayAccess}
  * Add custom steps in web.xml in the following format:
  * &lt;init-param>
      &lt;param-name>Steps&lt;/param-name>
@@ -101,6 +119,11 @@ public class UploadServlet extends HttpServlet
    */
   protected void service(HttpServletRequest request, HttpServletResponse response) throws ServletException {
 
+    // Only logged-in users, needed for the upload permissions and to know the owner of an upload
+    if(! SecurityUtils.getSubject().isAuthenticated()) {
+      sendError(response, HttpServletResponse.SC_UNAUTHORIZED);
+      return;
+    }
     final String userId = getUserId();
 
     // BindingSets the current user may upload into
@@ -174,6 +197,10 @@ public class UploadServlet extends HttpServlet
     try {
 
       if (deleteUploadId != null) {
+        if(! mayAccess(deleteUploadId)) {
+          sendError(response, HttpServletResponse.SC_NOT_FOUND);
+          return;
+        }
         try {
           deleteById(deleteUploadId);
           UploadControlSteps steps = new UploadControlSteps(uploadId);
@@ -198,6 +225,11 @@ public class UploadServlet extends HttpServlet
         if(comment != null && ! comment.trim().isEmpty())
           uc.setUser_comment(comment.trim());
       } else {
+        // Continuing an existing upload (further steps, error download), only own uploads or with permission bcdUploadTarget, see mayAccess
+        if(! mayAccess(uploadId)) {
+          sendError(response, HttpServletResponse.SC_NOT_FOUND);
+          return;
+        }
         uc = new UploadControl(uploadId);
       }
 
@@ -272,6 +304,58 @@ public class UploadServlet extends HttpServlet
       UploadTargets.writeAllowedAsWrs(response.getWriter());
     } catch(IOException | BindingException e) {
       throw new ServletException("Writing the upload targets failed", e);
+    }
+  }
+
+  // Wrq for mayAccess, the value of the filter expression is set per call
+  private static final String ACCESS_WRQ =
+      "<WrsRequest xmlns='http://www.businesscode.de/schema/bcdui/wrs-request-1.0.0' xmlns:f='http://www.businesscode.de/schema/bcdui/filter-1.0.0'>"
+    + "<Select><Columns><C bRef='uploadId'/></Columns><From><BindingSet>bcd_dataupload_control</BindingSet></From>"
+    + "<Filter><f:Expression bRef='uploadId' op='='/></Filter></Select></WrsRequest>";
+
+  /**
+   * Access to an existing upload is decided by the SubjectFilters of bcd_dataupload_control, the same as for reading it via WrsServlet:
+   * the user who uploaded it (filter type bcdUploadOwner) or users with permission bcdUploadTarget:&lt;target BindingSet&gt; or bcdUploadTarget:* (filter type bcdUploadTarget).
+   * Uploads whose target is not decided yet (still a list of candidates) can only be accessed by the uploader and with bcdUploadTarget:*
+   * @param uploadId
+   * @return false if the upload does not exist or the user may not access it, both lead to the same answer (404), so it cannot be told apart
+   * @throws ServletException
+   */
+  protected boolean mayAccess(String uploadId) throws ServletException {
+    if(uploadId == null || uploadId.isBlank())
+      return false;
+    try {
+      // Wrq selecting the upload, its SubjectFilters are applied by Wrq2Sql
+      Document wrq = SecureXmlFactory.newDocumentBuilderFactory().newDocumentBuilder().parse(new InputSource(new StringReader(ACCESS_WRQ)));
+      // Set the value via DOM, not by string concatenation, so a crafted uploadId cannot change the request. It becomes a bound parameter
+      ((Element)wrq.getElementsByTagNameNS(StandardNamespaceContext.FILTER_NAMESPACE, "Expression").item(0)).setAttribute("value", uploadId);
+
+      IRequestOptions options = new RequestOptions(1);
+      options.setRequestDoc(wrq);
+      final boolean[] found = { false };
+      IDataWriter dataWriter = new IDataWriter() {
+        @Override public void write(IRequestOptions o, ISqlGenerator g, ResultSet rs, long duration) throws Exception { found[0] = rs.next(); }
+        @Override public void close() {}
+        @Override public int getRowCount() { return found[0] ? 1 : 0; }
+        @Override public int getColumnsCount() { return 1; }
+      };
+      new DataLoader(options, new Wrq2Sql(options), dataWriter).run();
+      return found[0];
+    } catch(Exception e) {
+      throw new ServletException("Checking access to upload " + uploadId + " failed", e);
+    }
+  }
+
+  /**
+   * @param response
+   * @param statusCode HTTP status like {@link HttpServletResponse#SC_NOT_FOUND}
+   * @throws ServletException
+   */
+  protected void sendError(HttpServletResponse response, int statusCode) throws ServletException {
+    try {
+      response.sendError(statusCode);
+    } catch(IOException e) {
+      throw new ServletException("Sending status " + statusCode + " failed", e);
     }
   }
 

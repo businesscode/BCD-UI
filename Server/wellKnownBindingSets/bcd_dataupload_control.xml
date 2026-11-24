@@ -53,4 +53,19 @@
   <C id="mapping" caption="Mapping"><Column>MAPPING</Column></C>
   <C id="mappingAsXml" escapeXML="false"><Column>MAPPING</Column></C>
 
+  <!-- For the SubjectFilters of the upload tables, see subjectSettings.xml, imported by the other bcd_dataupload_* BindingSets -->
+  <C id="bcdUploadOwner"><Column>USER_ID</Column></C>
+  <C id="bcdUploadTarget"><Column>TARGET_BS</Column></C>
+
+  <!-- Only the uploader (bcdUploadOwner) or users with permission bcdUploadTarget:<targetBs> or bcdUploadTarget:* see an upload.
+       No write operation: not writable via WrsServlet, only by the UploadServlet -->
+  <SubjectSettings>
+    <SubjectFilters>
+      <Or>
+        <SubjectFilter type="bcdUploadOwner"/>
+        <SubjectFilter type="bcdUploadTarget"/>
+      </Or>
+    </SubjectFilters>
+  </SubjectSettings>
+
 </BindingSet>

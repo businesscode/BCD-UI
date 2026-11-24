@@ -8,4 +8,28 @@
   <C id="message"><Column>MESSAGE</Column></C>
   <C id="descr"><Column>DESCR</Column></C>
 
+  <!-- For the SubjectFilters -->
+  <Relation rightBindingSet="bcd_dataupload_control" type="leftOuter">
+    <Imports>
+      <ImportItem name="bcdUploadOwner"><BindingItemRef name="bcdUploadOwner"/></ImportItem>
+      <ImportItem name="bcdUploadTarget"><BindingItemRef name="bcdUploadTarget"/></ImportItem>
+    </Imports>
+    <Condition>
+    <IsEqual>
+      <BindingItemRef name="uploadId" side="left"/>
+      <BindingItemRef name="uploadId" side="right"/>
+    </IsEqual>
+    </Condition>
+  </Relation>
+
+  <!-- Same visibility as the upload in bcd_dataupload_control, not writable via WrsServlet -->
+  <SubjectSettings>
+    <SubjectFilters>
+      <Or>
+        <SubjectFilter type="bcdUploadOwner"/>
+        <SubjectFilter type="bcdUploadTarget"/>
+      </Or>
+    </SubjectFilters>
+  </SubjectSettings>
+
 </BindingSet>
