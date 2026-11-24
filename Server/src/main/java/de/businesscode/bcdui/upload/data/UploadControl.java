@@ -88,8 +88,8 @@ public class UploadControl implements AutoCloseable
     if( sourceName.indexOf("/") != -1 )
       sourceName = sourceName.substring(sourceName.lastIndexOf("/") + 1 );
     this.sourceName = sourceName;
-    // TODO make a difference between upload-reference(string,external) and uploadId (int, internal)?
-    this.uploadId = Integer.toUnsignedString(UUID.randomUUID().hashCode());
+    // Random UUID (v4, 36 characters), not guessable. Before 6.0.2, it was a 32-bit number, such ids of existing uploads stay valid
+    this.uploadId = UUID.randomUUID().toString();
     this.targetBs = targetBs;
     steps = new UploadControlSteps(uploadId);
 
