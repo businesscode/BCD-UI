@@ -250,6 +250,7 @@ CREATE TABLE bcd_dataupload_control
 (
    upload_id          varchar(128)    NOT NULL,
    ts                 timestamp       NOT NULL,
+   commit_ts          timestamp,
    source_name        varchar(128)    NOT NULL,
    user_id            varchar(128)    NOT NULL,
    user_comment       varchar(4000),

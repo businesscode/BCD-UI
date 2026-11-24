@@ -372,6 +372,24 @@ public class UploadControl implements AutoCloseable
   }
 
   /**
+   * Marks the upload as committed, i.e. its data was transferred to the target table, by setting bcd_dataupload_control.commitTs to now.
+   * Called by BCD_UPLOAD_2TARGETBS, custom transfer steps should call it as well.
+   * @param stepId calling step, for error reporting
+   * @throws UploadException
+   */
+  public void setCommitTs(String stepId) throws UploadException {
+    String sql = new SQLEngine().transform(
+        "#set( $uc = $bindings.bcd_dataupload_control ) UPDATE $uc.plainTableName SET $uc.commitTs_ = ? WHERE $uc.uploadId_ = ? ");
+    try (PreparedStatement ps = getManagedUploadConnection(stepId).prepareStatement(sql)) {
+      ps.setTimestamp(1, new Timestamp(System.currentTimeMillis()));
+      ps.setString(2, uploadId);
+      ps.executeUpdate();
+    } catch (SQLException ex) {
+      throw new UploadException(stepId, UploadException.Reason.SQL_IO_EXCEPTION, ex);
+    }
+  }
+
+  /**
    * insert a step result with no custom data
    *
    * @param stepId

@@ -114,6 +114,9 @@ public class Upload2TargetBs implements IUploadStep {
 
     final int inserted =  new QueryRunner(true).update(con, insSql, params.toArray());
 
+    // Data is in the target table now
+    uc.setCommitTs(this.stepId);
+
     // Write back the step
     int rowCount = uc.getImportRowCount();
     ReturnCode rc = rowCount == 0 || inserted < rowCount ? ReturnCode.INFO : ReturnCode.OK;
