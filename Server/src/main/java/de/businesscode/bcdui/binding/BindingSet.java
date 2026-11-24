@@ -50,7 +50,11 @@ public interface BindingSet extends Cloneable, Serializable {
     /**
      * any read operation as defined by 'name' attribute of the Operation node in the configuration
      */
-    read
+    read,
+    /**
+     * data upload into this BindingSet, see UploadServlet. Unlike write, the BindingSet must define it and its permission is always checked
+     */
+    upload
   }
 
   /**

@@ -21,9 +21,11 @@ import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -258,6 +260,13 @@ public class Bindings {
    */
   public boolean hasBindingSet(String bindingSetId){
     return getBindingSetUnchecked(bindingSetId) != null;
+  }
+
+  /**
+   * @return the ids of all BindingSets read from the bindings folders, read-only
+   */
+  public Set<String> getBindingSetIds() {
+    return Collections.unmodifiableSet(warBindingMap.keySet());
   }
 
   /**

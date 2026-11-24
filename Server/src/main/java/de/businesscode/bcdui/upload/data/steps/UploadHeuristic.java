@@ -148,12 +148,16 @@ public class UploadHeuristic implements IUploadStep {
         }
       }
 
-      // Try to map to a target BindingSet, if one is given
-      // Otherwise we may have a list, which we try to match
+      // Try to map to a target BindingSet. If a list of candidates is given, the one with clearly the most matching columns is taken.
+      // A candidate missing a mandatory column (key or not nullable) is dropped. If several candidates share the most matches,
+      // the target is ambiguous and none is taken, the step result lists the candidates, so the client can let the user choose
       String bestMatchId = null;
       int bestMatchCnt = 0;
+      boolean ambiguous = false;
+      StringBuilder candidates = new StringBuilder();
       for(String targetBsId: allowedTargetBs) {
         int matches = 0;
+        boolean mandatoryMissing = false;
         StandardBindingSet targetBs = Bindings.getInstance().get(targetBsId, null);
 
         // Try matching column by column. If we fail to match a not-null column, we drop the BindingSet
@@ -171,18 +175,28 @@ public class UploadHeuristic implements IUploadStep {
               break; // Next BindingItem
             }
           }
-          // No match for current mandatory BindingItem, don't continue testing the current BindingSet
+          // No match for current mandatory BindingItem, the BindingSet is dropped
           if(biFound)
             matches++;
-          else if(bi.isKey() || bi.getJDBCNullable() != null && bi.getJDBCNullable() != 1)
-            break; // Next BindingItemSet
+          else if(bi.isKey() || bi.getJDBCNullable() != null && bi.getJDBCNullable() != 1) {
+            mandatoryMissing = true;
+            break; // Next BindingSet
+          }
         }
-        // For this BindingSet we found more matching BindingItems than before and also all mandatory fields could be matched -> be assumption so far
+        if(mandatoryMissing || matches == 0)
+          continue;
+        candidates.append(candidates.length() > 0 ? "," : "").append(targetBsId).append(":").append(matches);
+        // For this BindingSet we found more matching BindingItems than before and also all mandatory fields could be matched -> best assumption so far
         if(matches > bestMatchCnt) {
           bestMatchCnt = matches;
           bestMatchId = targetBsId;
+          ambiguous = false;
+        } else if(matches == bestMatchCnt) {
+          ambiguous = true;
         }
       }
+      if(ambiguous)
+        bestMatchId = null;
       uc.setTargetBs(bestMatchId);
 
       // Take over the knowledge about the columns from identified targetBs
@@ -237,7 +251,9 @@ public class UploadHeuristic implements IUploadStep {
       }
 
       // Response
-      uc.addStepResult(STEP_ID, ReturnCode.OK, new JsonLiteral().set("targetBs", bestMatchId).set("columnCount", bestMatchCnt).toJSONString());
+      // An ambiguous target is a warning, the client should let the user choose one of the candidates and upload again with it
+      uc.addStepResult(STEP_ID, ambiguous ? ReturnCode.WARN : ReturnCode.OK, new JsonLiteral().set("targetBs", bestMatchId).set("columnCount", bestMatchCnt)
+          .set("ambiguous", ambiguous ? "true" : "false").set("candidates", candidates.toString()).toJSONString());
     } catch(BindingException ex) {
       throw new UploadException(STEP_ID, UploadException.Reason.BINDINGSET_NOT_FOUND, ex);
     } finally {

@@ -41,6 +41,7 @@ import org.apache.shiro.SecurityUtils;
 
 import de.businesscode.bcdui.binding.BindingSet;
 import de.businesscode.bcdui.binding.Bindings;
+import de.businesscode.bcdui.binding.exc.BindingException;
 import de.businesscode.bcdui.subjectsettings.SecurityHelper;
 import de.businesscode.bcdui.upload.data.steps.IUploadStep;
 import de.businesscode.bcdui.upload.data.steps.Upload2TargetBs;
@@ -54,7 +55,9 @@ import de.businesscode.sqlengine.SQLEngine;
 import java.sql.PreparedStatement;
 
 /**
- * Entry point for all data data upload related steps, supports POST and PUT
+ * Entry point for all data data upload related steps, supports POST and PUT.
+ * A new upload needs at least one target BindingSet in {@value #PARAM_NAME_TARGETBS} the user may upload into, see {@link UploadTargets},
+ * a GET with {@value #PARAM_NAME_TARGETS} returns these BindingSets.
  * Add custom steps in web.xml in the following format:
  * &lt;init-param>
      &lt;param-name>Steps&lt;/param-name>
@@ -74,6 +77,8 @@ public class UploadServlet extends HttpServlet
   public static final String PARAM_NAME_UPLOADID   = "bcdUploadId";
   public static final String PARAM_NAME_STEPS      = "bcdUploadSteps";
   public static final String PARAM_NAME_TARGETBS   = "bcdUploadTargetBs";
+  /** If given, the BindingSets the current user may upload into are returned as Wrs with id and their attributes listed in bcdui/bnd/wrsMetaAttribute, see {@link UploadTargets} */
+  public static final String PARAM_NAME_TARGETS    = "bcdUploadTargets";
   public static final String PARAM_NAME_DELETE     = "bcdUploadDelete";
   /** Optional comment of the user for the upload, kept in bcd_dataupload_control.user_comment, only taken with the initial upload of the file (multipart) */
   public static final String PARAM_NAME_COMMENT    = "bcdUploadComment";
@@ -97,6 +102,12 @@ public class UploadServlet extends HttpServlet
   protected void service(HttpServletRequest request, HttpServletResponse response) throws ServletException {
 
     final String userId = getUserId();
+
+    // BindingSets the current user may upload into
+    if(request.getParameter(PARAM_NAME_TARGETS) != null) {
+      writeUploadTargets(response);
+      return;
+    }
 
     String stepsParam = "";
     String uploadId = null;
@@ -176,6 +187,11 @@ public class UploadServlet extends HttpServlet
 
       // New upload or continuing an existing one?
       else if(uploadId == null && fileName != null && is != null) {
+        // Only into allowed targets, checked before the file is stored, see UploadTargets
+        if(! isUploadAllowed(targetBs)) {
+          response.sendError(HttpServletResponse.SC_FORBIDDEN, "No allowed upload target given in " + PARAM_NAME_TARGETBS);
+          return;
+        }
         uc = new UploadControl(userId, fileName, targetBs, is);
         uploadId = uc.getUploadId();
         // The comment belongs to the file, it can only be given with the initial upload
@@ -230,6 +246,33 @@ public class UploadServlet extends HttpServlet
   protected String getUserId() {
     final String userId = SecurityHelper.getUserId(SecurityUtils.getSubject());
     return userId == null ? ANONYMOUS_ID : userId;
+  }
+
+  /**
+   * @param targetBs target BindingSet(s) given with a new upload
+   * @return true if at least one is given and the current user may upload into each of them, see {@link UploadTargets}
+   * @throws ServletException
+   */
+  protected boolean isUploadAllowed(String targetBs) throws ServletException {
+    try {
+      return UploadTargets.areAllowed(targetBs);
+    } catch(BindingException e) {
+      throw new ServletException("Checking the upload targets failed", e);
+    }
+  }
+
+  /**
+   * Writes the BindingSets the current user may upload into, see {@link UploadTargets#writeAllowedAsWrs}
+   * @param response
+   * @throws ServletException
+   */
+  protected void writeUploadTargets(HttpServletResponse response) throws ServletException {
+    try {
+      response.setContentType("text/xml; charset=UTF-8");
+      UploadTargets.writeAllowedAsWrs(response.getWriter());
+    } catch(IOException | BindingException e) {
+      throw new ServletException("Writing the upload targets failed", e);
+    }
   }
 
   /**

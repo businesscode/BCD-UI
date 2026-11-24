@@ -33,7 +33,8 @@ public class UploadException extends Exception {
     BINDINGSET_NOT_FOUND,
     FAILED_INSTANTIATE_STEP,
     TOO_MANY_COLUMNS,
-    FAILED_UPLOAD_WRONG_UPLOAD_ID
+    FAILED_UPLOAD_WRONG_UPLOAD_ID,
+    TARGET_NOT_ALLOWED
   }
 
   protected String stepId;

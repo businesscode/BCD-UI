@@ -55,6 +55,12 @@
             <annotation>
               <documentation>
                 the name of operation to execute under security restrictions. This depends on the implementation of this security context.
+                For BindingSets these are:
+                - read: reading data via WrsServlet
+                - write: writing data via WrsServlet, required if SubjectSettings are configured
+                - upload: data upload into this BindingSet via UploadServlet. Only BindingSets defining it are upload targets,
+                  its permission is always checked, independent of whether SubjectSettings are configured, so the user must be logged in.
+                  Example: &lt;Operation name="upload" permission="myApp:upload:energy"/&gt;
               </documentation>
             </annotation>
           </attribute>

@@ -29,12 +29,16 @@ import de.businesscode.bcdui.binding.exc.BindingException;
 import de.businesscode.bcdui.upload.data.UploadControl;
 import de.businesscode.bcdui.upload.data.UploadControl.ReturnCode;
 import de.businesscode.bcdui.upload.data.UploadException;
+import de.businesscode.bcdui.upload.data.UploadTargets;
 import de.businesscode.sqlengine.SQLEngine;
 
 /**
  *
  * This class is responsible for transferring data from bcdui_upload_rowcol into the target BindingSet
  * It relies on correct format of the data in bcdui_upload_rowcol. Rows having entries in bcd_dataupload_validation are skipped.
+ * <p>
+ * The target BindingSet must define the security operation 'upload' and the user must have its permission, otherwise nothing is written,
+ * see {@link UploadTargets}.
  * <p>
  * If the target BindingSet has one of the following BindingItems, they are filled with information about the origin of the row,
  * otherwise this information is dropped. They are not part of the column mapping.
@@ -99,6 +103,17 @@ public class Upload2TargetBs implements IUploadStep {
       uc.addStepResult(this.stepId, ReturnCode.ERROR, new JsonLiteral().set("error", "Missing target BindingSet").toJSONString());
       return;
     }
+
+    // Stop, if the target is still a list of candidates, BCD_UPLOAD_HEURISTIC decides for one of them
+    if(uc.getTargetBs().contains(UploadHeuristic.PARAM_TARGETBS_SEPARATOR)) {
+      uc.addStepResult(this.stepId, ReturnCode.ERROR, new JsonLiteral().set("error", "Target BindingSet not decided, run "
+          + UploadHeuristic.STEP_ID + " or give exactly one target").set("targetBs", uc.getTargetBs()).toJSONString());
+      return;
+    }
+
+    // Only into BindingSets defining the upload operation and only if the user has its permission, see UploadTargets.
+    // Checked again here right before writing, as custom steps may have changed the target
+    UploadTargets.assureAllowed(uc.getTargetBs(), this.stepId);
 
     // Create insert into statement for target BindingSet
     StringBuilder insSqlBuff = new StringBuilder();
