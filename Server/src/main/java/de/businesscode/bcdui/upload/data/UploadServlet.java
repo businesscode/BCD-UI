@@ -75,6 +75,8 @@ public class UploadServlet extends HttpServlet
   public static final String PARAM_NAME_STEPS      = "bcdUploadSteps";
   public static final String PARAM_NAME_TARGETBS   = "bcdUploadTargetBs";
   public static final String PARAM_NAME_DELETE     = "bcdUploadDelete";
+  /** Optional comment of the user for the upload, kept in bcd_dataupload_control.user_comment, only taken with the initial upload of the file (multipart) */
+  public static final String PARAM_NAME_COMMENT    = "bcdUploadComment";
   public static final String PARAM_STEPS_SEPARATOR = ",";
   public static final String INIT_PARAM_STEPS      = "Steps";
   public static final String PART_FILENAME         = "bcdUploadfile"; // To be used as file selector input's id in the HTML form
@@ -100,6 +102,7 @@ public class UploadServlet extends HttpServlet
     String uploadId = null;
     String deleteUploadId = null;
     String targetBs = null;
+    String comment = null;
     String fileName = null;
     final UploadControl uc;
     InputStream is = null;
@@ -121,6 +124,11 @@ public class UploadServlet extends HttpServlet
         Part targetBsPart = request.getPart(PARAM_NAME_TARGETBS);
         if(targetBsPart != null )
           targetBs = IOUtils.toString(targetBsPart.getInputStream(), StandardCharsets.UTF_8);
+
+        // Comment of the user, only used for a new upload, see below
+        Part commentPart = request.getPart(PARAM_NAME_COMMENT);
+        if(commentPart != null )
+          comment = IOUtils.toString(commentPart.getInputStream(), StandardCharsets.UTF_8);
 
         // Load the Blob, init a upload control
         Part filePart = request.getPart(PART_FILENAME);
@@ -170,6 +178,9 @@ public class UploadServlet extends HttpServlet
       else if(uploadId == null && fileName != null && is != null) {
         uc = new UploadControl(userId, fileName, targetBs, is);
         uploadId = uc.getUploadId();
+        // The comment belongs to the file, it can only be given with the initial upload
+        if(comment != null && ! comment.trim().isEmpty())
+          uc.setUser_comment(comment.trim());
       } else {
         uc = new UploadControl(uploadId);
       }
