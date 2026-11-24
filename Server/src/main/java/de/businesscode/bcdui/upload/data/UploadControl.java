@@ -374,6 +374,7 @@ public class UploadControl implements AutoCloseable
   /**
    * Marks the upload as committed, i.e. its data was transferred to the target table, by setting bcd_dataupload_control.commitTs to now.
    * Called by BCD_UPLOAD_2TARGETBS, custom transfer steps should call it as well.
+   * Committed uploads are kept by BCD_UPLOAD_CLEANUP according to {@link de.businesscode.bcdui.upload.data.steps.UploadCleanup#CONFIG_CLEANUP_COMMITTED_DAYS}
    * @param stepId calling step, for error reporting
    * @throws UploadException
    */

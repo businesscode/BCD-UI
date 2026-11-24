@@ -114,7 +114,7 @@ public class Upload2TargetBs implements IUploadStep {
 
     final int inserted =  new QueryRunner(true).update(con, insSql, params.toArray());
 
-    // Data is in the target table now
+    // Data is in the target table now, BCD_UPLOAD_CLEANUP keeps committed uploads according to its configuration
     uc.setCommitTs(this.stepId);
 
     // Write back the step

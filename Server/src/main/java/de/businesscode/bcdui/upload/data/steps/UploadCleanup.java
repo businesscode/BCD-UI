@@ -20,6 +20,7 @@ import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.Calendar;
 
+import de.businesscode.bcdui.toolbox.Configuration;
 import de.businesscode.bcdui.upload.data.UploadControl;
 import de.businesscode.bcdui.upload.data.UploadControl.ReturnCode;
 import de.businesscode.bcdui.upload.data.UploadException;
@@ -27,10 +28,23 @@ import de.businesscode.sqlengine.SQLEngine;
 import de.businesscode.util.Utils;
 import de.businesscode.util.jdbc.Closer;
 
+/**
+ * Removes outdated uploads.
+ * <ul>
+ *   <li>Staging data (bcd_dataupload_rowcol, bcd_dataupload_validation, bcd_dataupload_controlstep) is removed after {@value #NUMBER_OF_DAYS} days</li>
+ *   <li>Uploads in bcd_dataupload_control (incl. the file) which were not committed (no commitTs, i.e. not transferred to the target table)
+ *       are removed after {@value #NUMBER_OF_DAYS} days</li>
+ *   <li>Committed uploads are removed after the number of days given by the configuration parameter {@value #CONFIG_CLEANUP_COMMITTED_DAYS}
+ *       (context.xml, web.xml or bcd_db_properties scope 'server'), default {@value #NUMBER_OF_DAYS}, a negative value keeps them forever</li>
+ * </ul>
+ */
 public class UploadCleanup implements IUploadStep {
 
   public static final String STEP_ID = "BCD_UPLOAD_CLEANUP";
   public static final int NUMBER_OF_DAYS = 8;
+
+  /** Integer configuration parameter, days to keep committed uploads in bcd_dataupload_control, negative means forever, default {@value #NUMBER_OF_DAYS} */
+  public static final String CONFIG_CLEANUP_COMMITTED_DAYS = "bcdui/upload/cleanupCommittedDays";
 
   protected final UploadControl uc;
   protected final String userId;
@@ -88,20 +102,40 @@ public class UploadCleanup implements IUploadStep {
       psControlStep.setDate(1, limit);
       int controlstepRows = psControlStep.executeUpdate();
 
+      // Not committed uploads after NUMBER_OF_DAYS, committed ones according to configuration
+      int committedDays = getCommittedDays();
       StringBuilder sqlControl = new StringBuilder();
       sqlControl.append("#set( $k = $bindings.bcd_dataupload_control ) ");
-      sqlControl.append("DELETE FROM $k WHERE $k.ts < ?");
+      sqlControl.append("DELETE FROM $k WHERE $k.ts < ? AND ");
+      sqlControl.append(committedDays < 0 ? "$k.commitTs IS NULL" : "( $k.commitTs IS NULL OR $k.commitTs < ? )");
       SQLEngine sqlEngineControl = new SQLEngine();
       psControl = con.prepareStatement(sqlEngineControl.transform(sqlControl.toString()));
       psControl.setDate(1, limit);
+      if (committedDays >= 0) {
+        Calendar committedCalendar = Utils.getCalendar();
+        committedCalendar.add(Calendar.DAY_OF_MONTH, -1 * committedDays);
+        psControl.setDate(2, new java.sql.Date(committedCalendar.getTimeInMillis()));
+      }
       int controlRows = psControl.executeUpdate();
 
-      uc.addStepResult(STEP_ID, ReturnCode.OK, new JsonLiteral().set("controlRows", controlRows).set("controlstepRows", controlstepRows).set("rowcolRows", rowcolRows).set("validationRows", validationRows).toJSONString());
+      uc.addStepResult(STEP_ID, ReturnCode.OK, new JsonLiteral().set("committedDays", committedDays).set("controlRows", controlRows).set("controlstepRows", controlstepRows).set("rowcolRows", rowcolRows).set("validationRows", validationRows).toJSONString());
 
     } catch(SQLException ex) {
       throw new UploadException(STEP_ID, UploadException.Reason.SQL_IO_EXCEPTION, ex);
     } finally {
       Closer.closeAllSQLObjects(psControl, psControlStep, psRowCol, psValidation);
+    }
+  }
+
+  /**
+   * @return days to keep committed uploads from {@value #CONFIG_CLEANUP_COMMITTED_DAYS}, {@value #NUMBER_OF_DAYS} if not set or not readable
+   */
+  protected int getCommittedDays() {
+    try {
+      Object value = Configuration.getInstance().getConfigurationParameter(CONFIG_CLEANUP_COMMITTED_DAYS, NUMBER_OF_DAYS);
+      return value == null ? NUMBER_OF_DAYS : Integer.parseInt(value.toString().trim());
+    } catch (Exception e) {
+      return NUMBER_OF_DAYS;
     }
   }
 

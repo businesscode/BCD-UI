@@ -20,7 +20,7 @@
 <!-- Information about the upload -->
   <C id="uploadId" caption="Upload id" isKey="true"><Column>UPLOAD_ID</Column></C>
   <C id="ts" caption="Date"><Column>TS</Column></C>
-  <!-- Set when the data was transferred to the target table -->
+  <!-- Set when the data was transferred to the target table, committed uploads are kept by BCD_UPLOAD_CLEANUP according to bcdui/upload/cleanupCommittedDays -->
   <C id="commitTs" caption="Committed"><Column>COMMIT_TS</Column></C>
   <C id="sourceName" caption="Source" type-name="VARCHAR"><Column>SOURCE_NAME</Column></C>
   <C id="userId" caption="User"><Column>USER_ID</Column></C>
