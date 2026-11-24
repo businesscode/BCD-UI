@@ -14,7 +14,12 @@ import de.businesscode.sqlengine.SQLEngine;
 
 /**
  * Trims and NULL-ifies columns in rowcol table which are of type NUMERIC, DATE or TIMESTAMP according to mapping information.
- *
+ * It does not change values otherwise, so it can be run again.
+ * <p>
+ * For Excel uploads with full precision values ({@value UploadToRowColExcel#CONFIG_EXCEL_IMPORT_WITH_DISPLAY_FORMAT} = false, the default),
+ * the time part of date-times ({@value UploadToRowColExcel#DATE_TIME_FORMAT}) is cut off for DATE columns, as the import with display format does implicitly.
+ * That is not done here in the staged data, but by {@link #valueExpression}, used by BCD_UPLOAD_BIVALIDATE and BCD_UPLOAD_2TARGETBS,
+ * so the time part is still there if the column is mapped to a TIMESTAMP later
  */
 public class UploadNormalization implements IUploadStep {
   private static final String STEP_ID = "BCD_UPLOAD_NORMALIZATION";
@@ -24,6 +29,22 @@ public class UploadNormalization implements IUploadStep {
   public UploadNormalization(UploadControl uc, String userId) {
     this.uc = uc;
     this.skipHeaderClause = (uc.hasHeaderRow() != null && uc.hasHeaderRow()) ? " AND $rowCol.rowNumber_ > 1 " : "";
+  }
+
+  /**
+   * SQL expression for the value of a staged column as it is checked and written for a target BindingItem of the given type, before the CAST to it.
+   * For Excel uploads with full precision values, the time part of date-times is cut off for DATE, see class description
+   * @param uc
+   * @param colRef the staged column, like "$rowCol.col_3"
+   * @param typeName JDBC type name of the target BindingItem, like "DATE"
+   * @return the expression, colRef itself if nothing is to be done
+   */
+  public static String valueExpression(UploadControl uc, String colRef, String typeName) {
+    String sourceName = uc.getSourceName() == null ? "" : uc.getSourceName().toLowerCase();
+    boolean cutTimeOfDates = (sourceName.endsWith(".xlsx") || sourceName.endsWith(".xls")) && UploadToRowColExcel.isRawValuesConfigured();
+    if(! cutTimeOfDates || ! "DATE".equalsIgnoreCase(typeName))
+      return colRef;
+    return String.format("CASE WHEN LENGTH(TRIM( %1$s )) = 19 AND SUBSTR(TRIM( %1$s ), 11, 1) = ' ' THEN SUBSTR(TRIM( %1$s ), 1, 10) ELSE %1$s END", colRef);
   }
 
   @Override

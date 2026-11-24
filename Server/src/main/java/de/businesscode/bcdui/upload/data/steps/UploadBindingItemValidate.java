@@ -193,13 +193,15 @@ public class UploadBindingItemValidate implements IUploadStep {
 
   protected int applyCheck(int colNum, Check check, int comp) throws SQLException {
     int errors;
+    // The value as written by BCD_UPLOAD_2TARGETBS, like a DATE without the time part of an Excel date-time
+    String colExpr = UploadNormalization.valueExpression(uc, "$rowCol.col_"+colNum, uc.getMappingBindingItemAttribute(colNum - 1, Bindings.jdbcDataTypeNameAttribute));
     StringBuilder checkSQL = new StringBuilder();
     checkSQL.append("#set( $rowCol = $bindings.bcd_dataupload_rowcol ) ");
     checkSQL.append("#set( $val = $bindings.bcd_dataupload_validation) ");
     checkSQL.append("  INSERT INTO $val.plainTableName ( $val.uploadId_ , $val.rowNumber_, $val.colNumber_, $val.severity_, $val.message_, $val.descr_ ) "); // no aliases in INSERTs due to PostgreSQL
     checkSQL.append("  SELECT $rowCol.uploadId, $rowCol.rowNumber, ");
     checkSQL.append(colNum).append(", ").append(Severity.ERROR.getValue()).append(", '").append(check.getMsg()).append("', '").append(check.getDescr()).append("'");
-    checkSQL.append("  FROM $rowCol WHERE ").append(check.getFct("$rowCol.col_"+colNum, comp)).append(" AND $rowCol.uploadId = ?");
+    checkSQL.append("  FROM $rowCol WHERE ").append(check.getFct(colExpr, comp)).append(" AND $rowCol.uploadId = ?");
     checkSQL.append(skipHeader);
     String sql = new SQLEngine().transform(checkSQL.toString());
     try (PreparedStatement testPs = con.prepareStatement(sql) ) {

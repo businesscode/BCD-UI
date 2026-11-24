@@ -17,7 +17,11 @@ package de.businesscode.bcdui.upload.data.steps;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.math.BigDecimal;
 import java.sql.SQLException;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
 import javax.xml.parsers.ParserConfigurationException;
@@ -43,16 +47,35 @@ import org.xml.sax.InputSource;
 import org.xml.sax.SAXException;
 import org.xml.sax.XMLReader;
 
+import de.businesscode.bcdui.toolbox.Configuration;
 import de.businesscode.bcdui.upload.data.UploadControl;
 
 /**
- * Responsible to read an Excel xlsx file from a BLOB and write it row and cell to bcd_dataupload_rowcol
+ * Responsible to read an Excel xlsx or xls file from a BLOB and write it row and cell to bcd_dataupload_rowcol
+ * <p>
+ * How numeric cells (including the cached results of formula cells) are written is controlled by the boolean configuration
+ * parameter {@value #CONFIG_EXCEL_IMPORT_WITH_DISPLAY_FORMAT}, which can be set in context.xml, web.xml or in bcd_db_properties (scope 'server'):
+ * <ul>
+ *   <li>false (default): the full precision value without thousands separator, for example "77652.895".
+ *       Percent cells deliver the factor ("0.5" instead of "50%").
+ *       Dates are written as {@value #DATE_FORMAT} or, if they have a time part, as {@value #DATE_TIME_FORMAT}.</li>
+ *   <li>true (behavior before BCD-UI 6.0.2): the value as displayed by the cell's number format in English locale,
+ *       for example "77,653" for 77652.895 with format "#,##0". Dates are written as {@value #DATE_FORMAT}, a time part is lost.</li>
+ * </ul>
+ * Text, boolean and error cells are not affected.
  */
 public class UploadToRowColExcel implements IUploadToRowColParser, SheetContentsHandler {
 
   public static final String DATE_FORMAT        = "yyyy-MM-dd";
+  public static final String DATE_TIME_FORMAT   = "yyyy-MM-dd HH:mm:ss";
   public static final char EXCEL_CSV_DELIMITER  = ';';
   public static final Locale DATA_FORMAT_LOCALE = Locale.ENGLISH;
+
+  /** Boolean configuration parameter, if true numeric Excel values are written in their display format, default false, see class description */
+  public static final String CONFIG_EXCEL_IMPORT_WITH_DISPLAY_FORMAT = "bcdui/upload/excelImportWithDisplayFormat";
+
+  private static final DateTimeFormatter DATE_FORMATTER      = DateTimeFormatter.ofPattern(DATE_FORMAT);
+  private static final DateTimeFormatter DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern(DATE_TIME_FORMAT);
 
   private int currentRow = -1;
   private int currentCol = -1;
@@ -63,6 +86,7 @@ public class UploadToRowColExcel implements IUploadToRowColParser, SheetContents
 
   protected final UploadControl uc;
   protected final UploadToRowCol uploadToRowCol;
+  protected final boolean rawValues;
 
   /**
    * Constructor
@@ -73,7 +97,41 @@ public class UploadToRowColExcel implements IUploadToRowColParser, SheetContents
   public UploadToRowColExcel(UploadControl uc, UploadToRowCol uploadToRowCol) throws Exception {
     this.uc = uc;
     this.uploadToRowCol = uploadToRowCol;
+    this.rawValues = isRawValuesConfigured();
     uc.setDelimiter(EXCEL_CSV_DELIMITER);
+  }
+
+  /**
+   * @return false if {@value #CONFIG_EXCEL_IMPORT_WITH_DISPLAY_FORMAT} is set to true (as Boolean or String),
+   *         true (full precision values) if it is false, not set or cannot be read
+   */
+  protected static boolean isRawValuesConfigured() {
+    try {
+      Object value = Configuration.getInstance().getConfigurationParameter(CONFIG_EXCEL_IMPORT_WITH_DISPLAY_FORMAT, Boolean.FALSE);
+      return value == null || !Boolean.parseBoolean(value.toString().trim());
+    } catch (Exception e) {
+      return true;
+    }
+  }
+
+  /**
+   * Writes a numeric Excel value without applying its display format
+   * @param value             The numeric value as stored in the Excel file
+   * @param formatIndex       Index of the cell's number format, used to detect dates
+   * @param formatString      The cell's number format, used to detect dates
+   * @param use1904Windowing  True if the workbook uses the 1904 date system
+   * @return Dates as {@value #DATE_FORMAT}, or {@value #DATE_TIME_FORMAT} if they have a time part, numbers in full precision without exponent or thousands separator
+   */
+  static String formatRawValue(double value, int formatIndex, String formatString, boolean use1904Windowing) {
+    if (formatString != null && DateUtil.isADateFormat(formatIndex, formatString) && DateUtil.isValidExcelDate(value)) {
+      LocalDateTime dateTime = DateUtil.getLocalDateTime(value, use1904Windowing, true);
+      return dateTime.toLocalTime().equals(LocalTime.MIDNIGHT) ? dateTime.format(DATE_FORMATTER) : dateTime.format(DATE_TIME_FORMATTER);
+    }
+    if (Double.isNaN(value) || Double.isInfinite(value))
+      return String.valueOf(value);
+    // BigDecimal.valueOf uses the shortest representation of the double (0.157 stays 0.157), stripTrailingZeros turns 17584.0 into 17584
+    BigDecimal bd = BigDecimal.valueOf(value).stripTrailingZeros();
+    return bd.signum() == 0 ? "0" : bd.toPlainString();
   }
 
   /**
@@ -187,7 +245,7 @@ public class UploadToRowColExcel implements IUploadToRowColParser, SheetContents
    * @throws IOException
    */
   private void process(POIFSFileSystem poifs) throws IOException {
-    new Xls2RowCol(poifs, -1, uc.getSheetName()) {
+    new Xls2RowCol(poifs, -1, uc.getSheetName(), rawValues) {
       @Override
       void endRow(int rowIdx) {
         UploadToRowColExcel.this.endRow(rowIdx);
@@ -265,8 +323,14 @@ public class UploadToRowColExcel implements IUploadToRowColParser, SheetContents
     
     /**
      * We convert all Excel dates into ISO format and output data in english format
+     * In raw mode, numbers are written in full precision instead of their display format, see class description
      */
-    DataFormatter formatter = new DataFormatter(Locale.ENGLISH) {
+    DataFormatter formatter = rawValues ? new DataFormatter(Locale.ENGLISH) {
+      @Override
+      public String formatRawCellContents(double value, int formatIndex, String formatString, boolean use1904Windowing) {
+        return formatRawValue(value, formatIndex, formatString, use1904Windowing);
+      }
+    } : new DataFormatter(Locale.ENGLISH) {
       /**
        * Our data formatter does always write DATE_FORMAT
        * TODO Date+Time information

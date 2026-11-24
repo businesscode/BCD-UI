@@ -92,7 +92,8 @@ public class Upload2TargetBs implements IUploadStep {
         insListBuff.append(sep).append("$target.").append(targetBi).append("-");
         fromListBuff.append(sep);
         fromListBuff.append("CAST( ");
-        fromListBuff.append("$rowCol.col_").append(b+1);
+        // The value as checked by BCD_UPLOAD_BIVALIDATE, like a DATE without the time part of an Excel date-time
+        fromListBuff.append(UploadNormalization.valueExpression(uc, "$rowCol.col_" + (b+1), getDowncastType(b)));
         fromListBuff.append(" AS " + getDowncastType(b)).append(" )"); // CAST (.. AS)
         sep = ", ";
       }

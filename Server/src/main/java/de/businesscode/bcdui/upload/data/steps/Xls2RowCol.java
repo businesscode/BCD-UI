@@ -19,6 +19,7 @@ import org.apache.poi.hssf.record.BOFRecord;
 import org.apache.poi.hssf.record.BlankRecord;
 import org.apache.poi.hssf.record.BoolErrRecord;
 import org.apache.poi.hssf.record.BoundSheetRecord;
+import org.apache.poi.hssf.record.CellValueRecordInterface;
 import org.apache.poi.hssf.record.FormulaRecord;
 import org.apache.poi.hssf.record.LabelRecord;
 import org.apache.poi.hssf.record.LabelSSTRecord;
@@ -62,6 +63,9 @@ abstract class Xls2RowCol {
   private final String processSheetName;
   private int processSheetIdx = -1;
 
+  /** If true, numeric values are written in full precision instead of their display format, see {@link UploadToRowColExcel} */
+  private final boolean rawValues;
+
   // For handling formulas with string results
   private int nextRow;
   private int nextColumn;
@@ -78,9 +82,31 @@ abstract class Xls2RowCol {
    *          to process or null which process the first one
    */
   public Xls2RowCol(POIFSFileSystem fs, int minColumns, String sheetName) {
+    this(fs, minColumns, sheetName, false);
+  }
+
+  /**
+   * Creates a new XLS parser.
+   *
+   * @param fs The POIFSFileSystem to process
+   * @param minColumns The minimum number of columns to output, or -1 for no minimum
+   * @param sheetName to process or null which process the first one
+   * @param rawValues if true, numeric values are written in full precision instead of their display format
+   */
+  public Xls2RowCol(POIFSFileSystem fs, int minColumns, String sheetName, boolean rawValues) {
     this.fs = fs;
     this.minColumns = minColumns;
     this.processSheetName = sheetName;
+    this.rawValues = rawValues;
+  }
+
+  /**
+   * Formats a numeric cell either by its display format or, in raw mode, in full precision
+   */
+  private String formatNumericCell(CellValueRecordInterface rec, double value) {
+    if (rawValues)
+      return UploadToRowColExcel.formatRawValue(value, formatListener.getFormatIndex(rec), formatListener.getFormatString(rec), false);
+    return formatListener.formatNumberDateCell(rec);
   }
 
   /**
@@ -194,7 +220,7 @@ abstract class Xls2RowCol {
             nextRow = frec.getRow();
             nextColumn = frec.getColumn();
           } else {
-            thisStr = formatListener.formatNumberDateCell(frec);
+            thisStr = formatNumericCell(frec, frec.getValue());
           }
         } else {
           thisStr = HSSFFormulaParser.toFormulaString(stubWorkbook, frec.getParsedExpression());
@@ -247,7 +273,7 @@ abstract class Xls2RowCol {
         thisColumn = numrec.getColumn();
 
         // Format
-        thisStr = formatListener.formatNumberDateCell(numrec);
+        thisStr = formatNumericCell(numrec, numrec.getValue());
         break;
       case RKRecord.sid:
         if (true)
