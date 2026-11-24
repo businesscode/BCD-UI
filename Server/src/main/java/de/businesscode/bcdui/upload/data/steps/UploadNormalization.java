@@ -28,7 +28,9 @@ public class UploadNormalization implements IUploadStep {
 
   public UploadNormalization(UploadControl uc, String userId) {
     this.uc = uc;
-    this.skipHeaderClause = (uc.hasHeaderRow() != null && uc.hasHeaderRow()) ? " AND $rowCol.rowNumber_ > 1 " : "";
+    // The header is the first written row, row numbers can have gaps as empty rows are not written
+    this.skipHeaderClause = (uc.hasHeaderRow() != null && uc.hasHeaderRow())
+        ? " AND $rowCol.rowNumber_ > (SELECT min(a.$rowCol.rowNumber_) FROM $rowCol.plainTableName a WHERE a.$rowCol.uploadId_ = ?) " : "";
   }
 
   /**
@@ -64,10 +66,11 @@ public class UploadNormalization implements IUploadStep {
       sb.setLength(sb.length() - 1); // trim last comma
 
       // run update; dont use aliases due to PostgreSQL
+      Object[] params = skipHeaderClause.isEmpty() ? new Object[] { uc.getUploadId() } : new Object[] { uc.getUploadId(), uc.getUploadId() };
       rowsUpdated = new QueryRunner(true).update(UploadControl.getManagedUploadConnection(STEP_ID),
           new SQLEngine().transform(
               "#set ($rowCol = $bindings.bcd_dataupload_rowcol) UPDATE $rowCol.plainTableName SET " + sb.toString() + " WHERE $rowCol.uploadId_ = ? " + this.skipHeaderClause),
-          uc.getUploadId());
+          params);
     }
     uc.addStepResult(STEP_ID, UploadControl.ReturnCode.OK, new JsonLiteral().set("rowsNormalized", rowsUpdated).toJSONString());
   }

@@ -142,6 +142,8 @@ public class UploadToRowColCsv implements IUploadToRowColParser
       InputStreamReader isr = new InputStreamReader(bomis, encoding);
       CSVFormat format = CSVFormat.DEFAULT;
       format = format.withDelimiter(delimiter);
+      // Empty lines are delivered as well, so they count for the row number, which then matches the line in the file. UploadToRowCol does not write them
+      format = format.withIgnoreEmptyLines(false);
       if(quoteChar != NO_QUOTE_CHAR )
         format = format.withQuote(quoteChar);
       Iterable<CSVRecord> records = format.parse(isr);

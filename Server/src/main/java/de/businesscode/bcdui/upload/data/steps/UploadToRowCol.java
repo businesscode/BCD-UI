@@ -40,6 +40,9 @@ import de.businesscode.util.jdbc.Closer;
  * column numbers (1-based, matching col_n) of cells holding an Excel formula, for example "5,6,9", or NULL if there are none.
  * The cells themselves hold the formula's cached result.
  * The number of formula cells of the upload is set to bcd_dataupload_control.formulaCells as a summary.
+ * <p>
+ * Rows without any value are skipped, row_number still matches the row in the file (Excel row, CSV line), so it can have gaps.
+ * Empty cells at the end of a row are dropped, so they do not count for the number of columns needed in bcd_dataupload_rowcol.
  */
 public class UploadToRowCol implements IUploadStep, IUploadToRowColCallback
 {
@@ -62,6 +65,7 @@ public class UploadToRowCol implements IUploadStep, IUploadToRowColCallback
   private final List<String> rowData = new ArrayList<>();
   private final StringBuilder rowFormulaCols = new StringBuilder();
   private int rowFormulaCellCount = 0;
+  private int rowLastFormulaCol = 0; // 1-based, 0 if the row has no formula
   private int formulaCellCount = 0;
   private final IUploadToRowColParser uploadToRowColImpl;
 
@@ -137,6 +141,7 @@ public class UploadToRowCol implements IUploadStep, IUploadToRowColCallback
     if (isFormula) {
       rowFormulaCols.append(rowFormulaCols.length() > 0 ? "," : "").append(rowData.size());
       rowFormulaCellCount++;
+      rowLastFormulaCol = rowData.size();
     }
   }
 
@@ -149,6 +154,7 @@ public class UploadToRowCol implements IUploadStep, IUploadToRowColCallback
     rowData.clear();
     rowFormulaCols.setLength(0);
     rowFormulaCellCount = 0;
+    rowLastFormulaCol = 0;
   }
 
   /**
@@ -157,7 +163,23 @@ public class UploadToRowCol implements IUploadStep, IUploadToRowColCallback
    */
   @Override
   public void endLine() throws Exception {
+
+    // Rows without any value, like gaps or formatted but empty rows below the data, are not written.
+    // The row number still counts them, so it keeps matching the row in the file (Excel row, CSV line)
+    if (rowData.stream().allMatch(v -> v == null || v.trim().isEmpty())) {
+      rowNumber++;
+      return;
+    }
     formulaCellCount += rowFormulaCellCount;
+
+    // Trailing empty cells, like trailing separators in CSV or a stray blank far right in Excel, do not count for the width of the upload.
+    // Formula cells are kept, even with an empty result, so that formulaCols stays consistent
+    while (rowData.size() > rowLastFormulaCol) {
+      String last = rowData.get(rowData.size() - 1);
+      if (last != null && !last.trim().isEmpty())
+        break;
+      rowData.remove(rowData.size() - 1);
+    }
 
     // If the statement is too short (does not hold enough data columns),
     // execute it so far and get a longer one
