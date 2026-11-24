@@ -24,17 +24,40 @@ import java.util.List;
 import org.apache.commons.dbutils.QueryRunner;
 
 import de.businesscode.bcdui.binding.Bindings;
+import de.businesscode.bcdui.binding.StandardBindingSet;
+import de.businesscode.bcdui.binding.exc.BindingException;
 import de.businesscode.bcdui.upload.data.UploadControl;
 import de.businesscode.bcdui.upload.data.UploadControl.ReturnCode;
 import de.businesscode.bcdui.upload.data.UploadException;
 import de.businesscode.sqlengine.SQLEngine;
 
 /**
+ *
  * This class is responsible for transferring data from bcdui_upload_rowcol into the target BindingSet
  * It relies on correct format of the data in bcdui_upload_rowcol. Rows having entries in bcd_dataupload_validation are skipped.
+ * <p>
+ * If the target BindingSet has one of the following BindingItems, they are filled with information about the origin of the row,
+ * otherwise this information is dropped. They are not part of the column mapping.
+ * <ul>
+ *   <li>{@value #BI_UPLOAD_ID}: the upload id, i.e. the row in bcd_dataupload_control holding the file</li>
+ *   <li>{@value #BI_ROW_NUMBER}: the row number in the source file (Excel row or CSV line)</li>
+ * </ul>
  */
 public class Upload2TargetBs implements IUploadStep {
   private static String STEP_ID = "BCD_UPLOAD_2TARGETBS";
+
+  /** Optional BindingItem of the target BindingSet receiving the upload id */
+  public static final String BI_UPLOAD_ID = "bcd_uploadId";
+  /** Optional BindingItem of the target BindingSet receiving the row number in the source file */
+  public static final String BI_ROW_NUMBER = "bcd_rowNumber";
+
+  /**
+   * @param bindingItemId
+   * @return true if the BindingItem is reserved, i.e. filled by the upload itself (like the origin of the row) and thus not subject to the column mapping
+   */
+  public static boolean isReservedBindingItem(String bindingItemId) {
+    return BI_UPLOAD_ID.equals(bindingItemId) || BI_ROW_NUMBER.equals(bindingItemId);
+  }
 
   private final String uploadId;
   private final String userId;
@@ -74,6 +97,7 @@ public class Upload2TargetBs implements IUploadStep {
     // TODO Message i18n
     if(uc.getTargetBs() == null ) {
       uc.addStepResult(this.stepId, ReturnCode.ERROR, new JsonLiteral().set("error", "Missing target BindingSet").toJSONString());
+      return;
     }
 
     // Create insert into statement for target BindingSet
@@ -88,7 +112,7 @@ public class Upload2TargetBs implements IUploadStep {
     // Also, PostgreSQL requires explicit casting from VARCHAR in rolcol to type in target table
     for(int b = 0; b < uc.getImportColumnCount(); b++ ) {
       String targetBi = uc.getMappingBindingItemAttribute(b, "id");
-      if(targetBi != null && ! targetBi.isEmpty()) {
+      if(targetBi != null && ! targetBi.isEmpty() && ! isReservedBindingItem(targetBi)) {
         insListBuff.append(sep).append("$target.").append(targetBi).append("-");
         fromListBuff.append(sep);
         fromListBuff.append("CAST( ");
@@ -97,6 +121,24 @@ public class Upload2TargetBs implements IUploadStep {
         fromListBuff.append(" AS " + getDowncastType(b)).append(" )"); // CAST (.. AS)
         sep = ", ";
       }
+    }
+
+    // Origin of the row, if the target BindingSet wants it
+    try {
+      StandardBindingSet targetBs = Bindings.getInstance().get(uc.getTargetBs(), null);
+      // No CAST, rowcol columns are already typed (VARCHAR resp. INTEGER), the database converts implicitly
+      if (targetBs.hasItem(BI_UPLOAD_ID)) {
+        insListBuff.append(sep).append("$target.").append(BI_UPLOAD_ID).append("-");
+        fromListBuff.append(sep).append("$rowCol.uploadId");
+        sep = ", ";
+      }
+      if (targetBs.hasItem(BI_ROW_NUMBER)) {
+        insListBuff.append(sep).append("$target.").append(BI_ROW_NUMBER).append("-");
+        fromListBuff.append(sep).append("$rowCol.rowNumber");
+        sep = ", ";
+      }
+    } catch (BindingException ex) {
+      throw new UploadException(this.stepId, UploadException.Reason.BINDINGSET_NOT_FOUND, ex);
     }
 
     List<Object> params = new LinkedList<>();

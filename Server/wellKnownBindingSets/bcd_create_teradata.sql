@@ -243,6 +243,94 @@ CREATE TABLE bcd_comment
    last_modified_by  VARCHAR(256)
 );
 
+-- data uploader
+DROP TABLE bcd_dataupload_control;
+CREATE TABLE bcd_dataupload_control
+(
+   upload_id          VARCHAR(128)    NOT NULL PRIMARY KEY,
+   ts                 TIMESTAMP       NOT NULL,
+   commit_ts          TIMESTAMP,
+   source_name        VARCHAR(128)    NOT NULL,
+   user_id            VARCHAR(128)    NOT NULL,
+   user_comment       VARCHAR(4000),
+   file_blob          BLOB            NOT NULL,
+
+   -- Data format
+   column_count       INTEGER,
+   row_count          INTEGER,
+   formula_cells      INTEGER,
+   decimal_separator  CHAR(1),
+   has_header_row     CHAR(1),
+   date_format        VARCHAR(16),
+
+   -- CSV imports
+   delimiter          CHAR(1),
+   column_startings   VARCHAR(256),
+   encoding           VARCHAR(20),
+   quote_char         VARCHAR(1),
+
+   -- Spreadsheet
+   sheet_name         VARCHAR(64),
+   sheet_range        VARCHAR(64),
+
+   -- Target BindingSet
+   target_bs          VARCHAR(256),
+   mapping            CLOB
+);
+
+DROP TABLE bcd_dataupload_controlstep;
+CREATE TABLE bcd_dataupload_controlstep
+(
+   upload_id   VARCHAR(128)    NOT NULL,
+   ts          TIMESTAMP       NOT NULL,
+   user_id     VARCHAR(128)    NOT NULL,
+   step        VARCHAR(128)    NOT NULL,
+   rc          INTEGER         NOT NULL,
+   rc_message  VARCHAR(4000)
+);
+
+DROP TABLE bcd_dataupload_rowcol;
+CREATE TABLE bcd_dataupload_rowcol
+(
+   upload_id    VARCHAR(128)   NOT NULL,
+   row_number   INTEGER        NOT NULL,
+   formula_cols VARCHAR(1000),
+   -- 20 columns for the cells of an uploaded row, add more if needed (col_21, ...),
+   -- also add them to your copy of bcd_dataupload_rowcol.xml
+   -- Teradata has a row-size limit, check it before adding columns or making them longer
+   col_1        VARCHAR(1500),
+   col_2        VARCHAR(1500),
+   col_3        VARCHAR(1500),
+   col_4        VARCHAR(1500),
+   col_5        VARCHAR(1500),
+   col_6        VARCHAR(1500),
+   col_7        VARCHAR(1500),
+   col_8        VARCHAR(1500),
+   col_9        VARCHAR(1500),
+   col_10       VARCHAR(1500),
+   col_11       VARCHAR(1500),
+   col_12       VARCHAR(1500),
+   col_13       VARCHAR(1500),
+   col_14       VARCHAR(1500),
+   col_15       VARCHAR(1500),
+   col_16       VARCHAR(1500),
+   col_17       VARCHAR(1500),
+   col_18       VARCHAR(1500),
+   col_19       VARCHAR(1500),
+   col_20       VARCHAR(1500)
+);
+
+DROP TABLE bcd_dataupload_validation;
+CREATE TABLE bcd_dataupload_validation
+(
+   upload_id   VARCHAR(128)   NOT NULL,
+   row_number  INTEGER        NOT NULL,
+   col_number  INTEGER        NOT NULL,
+   severity    INTEGER        NOT NULL,
+   message     VARCHAR(128)   NOT NULL,
+   descr       VARCHAR(255)
+);
+
 DROP TABLE BCD_FILES_DOWNLOAD;
 CREATE TABLE BCD_FILES_DOWNLOAD
 (

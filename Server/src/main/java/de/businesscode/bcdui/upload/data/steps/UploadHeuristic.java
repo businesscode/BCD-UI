@@ -19,6 +19,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedList;
 import java.util.List;
@@ -157,6 +158,9 @@ public class UploadHeuristic implements IUploadStep {
 
         // Try matching column by column. If we fail to match a not-null column, we drop the BindingSet
         for(BindingItem bi: targetBs.getBindingItems()) {
+          // Reserved BindingItems are filled by BCD_UPLOAD_2TARGETBS
+          if(Upload2TargetBs.isReservedBindingItem(bi.getId()))
+            continue;
           boolean biFound = false;
           for(int b = 0; b < importColumnCount; b++) {
             String normId = bi.getId().toLowerCase().replace("_","");
@@ -188,6 +192,8 @@ public class UploadHeuristic implements IUploadStep {
         for(int b = 0; b < importColumnCount; b++) {
           for(BindingItem bi: targetBs.getBindingItems()) {
             String id = bi.getId();
+            if(Upload2TargetBs.isReservedBindingItem(id))
+              continue;
             String normId = id.toLowerCase().replace("_","");
             String normCaption = bi.getAttribute(Bindings.captionAttribute, "").toLowerCase().replace("_","").replace(" ","");
             String normImportCaption = uc.getMappingBindingItemAttribute(b, "caption").toLowerCase().replace("_","").replace(" ","");
@@ -204,9 +210,14 @@ public class UploadHeuristic implements IUploadStep {
         }
         // no mappings found? Simply take over columns 1 ... n
         if (foundMappings == 0) {
-          if (importColumnCount <= targetBs.getBindingItems().size() ) {
+          List<BindingItem> mappableItems = new ArrayList<>();
+          for(BindingItem bi: targetBs.getBindingItems()) {
+            if(! Upload2TargetBs.isReservedBindingItem(bi.getId()))
+              mappableItems.add(bi);
+          }
+          if (importColumnCount <= mappableItems.size() ) {
             int b = 0;
-            for(BindingItem bi: targetBs.getBindingItems()) {
+            for(BindingItem bi: mappableItems) {
               if (b < importColumnCount) {
                 String id = bi.getId();
                 uc.setMappingBindingItemAttribute(b, "id", id);

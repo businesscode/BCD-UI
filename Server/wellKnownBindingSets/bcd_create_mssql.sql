@@ -245,6 +245,93 @@ CREATE TABLE bcd_comment
    last_modified_by  varchar(256)
 );
 
+-- data uploader
+DROP TABLE bcd_dataupload_control;
+CREATE TABLE bcd_dataupload_control
+(
+   upload_id          VARCHAR(128)    NOT NULL PRIMARY KEY,
+   ts                 DATETIME        NOT NULL,
+   commit_ts          DATETIME,
+   source_name        NVARCHAR(128)   NOT NULL,
+   user_id            VARCHAR(128)    NOT NULL,
+   user_comment       NVARCHAR(4000),
+   file_blob          VARBINARY(MAX)  NOT NULL,
+
+   -- Data format
+   column_count       INTEGER,
+   row_count          INTEGER,
+   formula_cells      INTEGER,
+   decimal_separator  CHAR(1),
+   has_header_row     CHAR(1),
+   date_format        VARCHAR(16),
+
+   -- CSV imports
+   delimiter          CHAR(1),
+   column_startings   VARCHAR(256),
+   encoding           VARCHAR(20),
+   quote_char         VARCHAR(1),
+
+   -- Spreadsheet
+   sheet_name         NVARCHAR(64),
+   sheet_range        VARCHAR(64),
+
+   -- Target BindingSet
+   target_bs          VARCHAR(256),
+   mapping            NVARCHAR(MAX)
+);
+
+DROP TABLE bcd_dataupload_controlstep;
+CREATE TABLE bcd_dataupload_controlstep
+(
+   upload_id   VARCHAR(128)    NOT NULL,
+   ts          DATETIME        NOT NULL,
+   user_id     VARCHAR(128)    NOT NULL,
+   step        VARCHAR(128)    NOT NULL,
+   rc          INTEGER         NOT NULL,
+   rc_message  NVARCHAR(4000)
+);
+
+DROP TABLE bcd_dataupload_rowcol;
+CREATE TABLE bcd_dataupload_rowcol
+(
+   upload_id    VARCHAR(128)   NOT NULL,
+   row_number   INTEGER        NOT NULL,
+   formula_cols VARCHAR(1000),
+   -- 20 columns for the cells of an uploaded row, add more if needed (col_21, ...),
+   -- also add them to your copy of bcd_dataupload_rowcol.xml
+   col_1        NVARCHAR(4000),
+   col_2        NVARCHAR(4000),
+   col_3        NVARCHAR(4000),
+   col_4        NVARCHAR(4000),
+   col_5        NVARCHAR(4000),
+   col_6        NVARCHAR(4000),
+   col_7        NVARCHAR(4000),
+   col_8        NVARCHAR(4000),
+   col_9        NVARCHAR(4000),
+   col_10       NVARCHAR(4000),
+   col_11       NVARCHAR(4000),
+   col_12       NVARCHAR(4000),
+   col_13       NVARCHAR(4000),
+   col_14       NVARCHAR(4000),
+   col_15       NVARCHAR(4000),
+   col_16       NVARCHAR(4000),
+   col_17       NVARCHAR(4000),
+   col_18       NVARCHAR(4000),
+   col_19       NVARCHAR(4000),
+   col_20       NVARCHAR(4000)
+);
+
+DROP TABLE bcd_dataupload_validation;
+CREATE TABLE bcd_dataupload_validation
+(
+   upload_id   VARCHAR(128)   NOT NULL,
+   row_number  INTEGER        NOT NULL,
+   col_number  INTEGER        NOT NULL,
+   severity    INTEGER        NOT NULL,
+   message     NVARCHAR(128)  NOT NULL,
+   descr       NVARCHAR(255)
+);
+
 DROP TABLE BCD_FILES_DOWNLOAD;
 CREATE TABLE BCD_FILES_DOWNLOAD
 (

@@ -298,6 +298,8 @@ CREATE TABLE bcd_dataupload_rowcol
    ROW_NUMBER        INTEGER        NOT NULL,
    FORMULA_COLS      VARCHAR2(1000 CHAR),
 
+   -- 20 columns for the cells of an uploaded row, add more if needed (COL_21, ...),
+   -- also add them to your copy of bcd_dataupload_rowcol.xml
    COL_1             VARCHAR2(4000 CHAR),
    COL_2             VARCHAR2(4000 CHAR),
    COL_3             VARCHAR2(4000 CHAR),
@@ -318,62 +320,7 @@ CREATE TABLE bcd_dataupload_rowcol
    COL_17            VARCHAR2(4000 CHAR),
    COL_18            VARCHAR2(4000 CHAR),
    COL_19            VARCHAR2(4000 CHAR),
-   COL_20            VARCHAR2(4000 CHAR),
-
-   COL_21            VARCHAR2(4000 CHAR),
-   COL_22            VARCHAR2(4000 CHAR),
-   COL_23            VARCHAR2(4000 CHAR),
-   COL_24            VARCHAR2(4000 CHAR),
-   COL_25            VARCHAR2(4000 CHAR),
-   COL_26            VARCHAR2(4000 CHAR),
-   COL_27            VARCHAR2(4000 CHAR),
-   COL_28            VARCHAR2(4000 CHAR),
-   COL_29            VARCHAR2(4000 CHAR),
-   COL_30            VARCHAR2(4000 CHAR),
-
-   COL_31            VARCHAR2(4000 CHAR),
-   COL_32            VARCHAR2(4000 CHAR),
-   COL_33            VARCHAR2(4000 CHAR),
-   COL_34            VARCHAR2(4000 CHAR),
-   COL_35            VARCHAR2(4000 CHAR),
-   COL_36            VARCHAR2(4000 CHAR),
-   COL_37            VARCHAR2(4000 CHAR),
-   COL_38            VARCHAR2(4000 CHAR),
-   COL_39            VARCHAR2(4000 CHAR),
-   COL_40            VARCHAR2(4000 CHAR),
-
-   COL_41            VARCHAR2(4000 CHAR),
-   COL_42            VARCHAR2(4000 CHAR),
-   COL_43            VARCHAR2(4000 CHAR),
-   COL_44            VARCHAR2(4000 CHAR),
-   COL_45            VARCHAR2(4000 CHAR),
-   COL_46            VARCHAR2(4000 CHAR),
-   COL_47            VARCHAR2(4000 CHAR),
-   COL_48            VARCHAR2(4000 CHAR),
-   COL_49            VARCHAR2(4000 CHAR),
-   COL_50            VARCHAR2(4000 CHAR),
-
-   COL_51            VARCHAR2(4000 CHAR),
-   COL_52            VARCHAR2(4000 CHAR),
-   COL_53            VARCHAR2(4000 CHAR),
-   COL_54            VARCHAR2(4000 CHAR),
-   COL_55            VARCHAR2(4000 CHAR),
-   COL_56            VARCHAR2(4000 CHAR),
-   COL_57            VARCHAR2(4000 CHAR),
-   COL_58            VARCHAR2(4000 CHAR),
-   COL_59            VARCHAR2(4000 CHAR),
-   COL_60            VARCHAR2(4000 CHAR),
-
-   COL_61            VARCHAR2(4000 CHAR),
-   COL_62            VARCHAR2(4000 CHAR),
-   COL_63            VARCHAR2(4000 CHAR),
-   COL_64            VARCHAR2(4000 CHAR),
-   COL_65            VARCHAR2(4000 CHAR),
-   COL_66            VARCHAR2(4000 CHAR),
-   COL_67            VARCHAR2(4000 CHAR),
-   COL_68            VARCHAR2(4000 CHAR),
-   COL_69            VARCHAR2(4000 CHAR),
-   COL_70            VARCHAR2(4000 CHAR)
+   COL_20            VARCHAR2(4000 CHAR)
 );
 
 DROP TABLE bcd_dataupload_validation;
@@ -383,7 +330,8 @@ CREATE TABLE bcd_dataupload_validation
   ROW_NUMBER INTEGER      NOT NULL,
   COL_NUMBER INTEGER      NOT NULL,
   SEVERITY   INTEGER      NOT NULL,
-  MESSAGE    VARCHAR2(128) NOT NULL
+  MESSAGE    VARCHAR2(128) NOT NULL,
+  DESCR      VARCHAR2(255 CHAR)
 );
 
 CREATE OR REPLACE FUNCTION bcd_is_integer( p_str IN VARCHAR2 )
