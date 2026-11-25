@@ -36,10 +36,6 @@
     </Columns>
   </Header>
     <Data>
-      <R id="R0"><C>bcd_EmptyString</C><C></C><C>en</C></R>
-      <R id="R1"><C>bcd_RootCauseAnalysis</C><C>Root Cause Analysis</C><C>en</C></R>
-      <R id="R2"><C>bcd_GridPage</C><C>Grid page</C><C>en</C></R>
-
       <!-- Input field -->
       <R id="R112"><C>bcd_autoCompletionBox_emptyValue</C><C>All</C><C>en</C></R>
       <R id="R113"><C>bcd_autoCompletionBox_clearOption</C><C>Clear</C><C>en</C></R>
@@ -96,32 +92,13 @@
       <R id="R43"><C>bcd_Categories</C><C>Categories</C><C>en</C></R>
       <R id="R44"><C>bcd_RowAspects</C><C>Row Aspects</C><C>en</C></R>
 
-      <!-- Context menu -->
-      <R id="R40"><C>bcd_ctxEdit_Copy</C><C>Copy content</C><C>en</C></R>
-
       <R id="R50"><C>bcd_EmptyChart</C><C>No data was found for the current settings.</C><C>en</C></R>
-
-      <!-- i18n editor -->
-      <R id="R51"><C>bcd_I18nTm_pageTitle</C><C>Translation Management</C><C>en</C></R>
-      <R id="R52"><C>bcd_I18nTm_languagesTabCaption</C><C>Languages</C><C>en</C></R>
-      <R id="R53"><C>bcd_I18nTm_languagesToCountryTabCaption</C><C>Language to Country Assignment</C><C>en</C></R>
-      <R id="R54"><C>bcd_I18nTm_translationsTabCaption</C><C>Translations</C><C>en</C></R>
-      <R id="R55"><C>bcd_I18nTm_btnAddCaption</C><C>Add</C><C>en</C></R>
-      <R id="R56"><C>bcd_I18nTm_btnSaveCaption</C><C>Save</C><C>en</C></R>
-      <R id="R57"><C>bcd_I18nTm_btnRestoreCaption</C><C>Restore</C><C>en</C></R>
-      <R id="R58"><C>bcd_I18nTm_dlgSavedTitle</C><C>Saved</C><C>en</C></R>
-      <R id="R59"><C>bcd_I18nTm_dlgSavedMessage</C><C>Data successfully saved</C><C>en</C></R>
-      <R id="R60"><C>bcd_I18nTm_dlgNotSavedTitle</C><C>Not saved</C><C>en</C></R>
-      <R id="R61"><C>bcd_I18nTm_pleaseSelectLanguage</C><C>Please select current language code</C><C>en</C></R>
-      <R id="R62"><C>bcd_I18nTm_dlgNoDataToRestoreMessage</C><C>No data to restore</C><C>en</C></R>
-      <R id="R63"><C>bcd_I18nTm_dlgRestoresMessage</C><C>Data successfully restored</C><C>en</C></R>
 
       <!-- Scorecard -->
       <R id="R64"><C>bcd_sc_ParentKpi</C><C>Parent Kpi</C><C>en</C></R>
       <R id="R65"><C>bcd_Sc_NoExport</C><C>No detail data export is available for Kpi '{0}'.</C><C>en</C></R>
 
       <!-- System messages -->
-      <R id="R100"><C>bcd_GuiStatusTooLong</C><C>Please reduce the number of filters, browser limit exceeded.</C><C>en</C></R>
       <R id="R101"><C>bcd_ExpiredURLTitle</C><C>Expired URL</C><C>en</C></R>
       <R id="R102"><C>bcd_ExpiredURL</C><C>Your URL settings have expired and are not available anymore. Page will be reinitialized and reloaded now.</C><C>en</C></R>
       <R id="R103"><C>bcd_Wait</C><C>Please, be patient...</C><C>en</C></R>
@@ -157,13 +134,7 @@
       <R id="R95"><C>bcd_Grid_SortColumn</C><C>Sort Column</C><C>en</C></R>
       <R id="R96"><C>bcd_Grid_SortColumn_Ascending</C><C>Ascending</C><C>en</C></R>
       <R id="R97"><C>bcd_Grid_SortColumn_Descending</C><C>Descending</C><C>en</C></R>
-
-      <!-- DE ExpandableGrid -->
-      <R id="G91"><C>bcd_Grid_DE_Delete</C><C>Delete</C><C>en</C></R>
-      <R id="G92"><C>bcd_Grid_DE_Cancel</C><C>Cancel</C><C>en</C></R>
-      <R id="G93"><C>bcd_Grid_DE_Restore</C><C>Restore</C><C>en</C></R>
-      <R id="G94"><C>bcd_Grid_DE_Ok</C><C>OK</C><C>en</C></R>
-      <R id="G95"><C>bcd_Grid_DE_Close</C><C>Close</C><C>en</C></R>
+      <R id="R98"><C>bcd_Grid_SortColumn_Clear</C><C>Clear sorting</C><C>en</C></R>
 
       <!-- Editing -->
       <R id="R220"><C>bcd_Edit_Save</C><C>Save</C><C>en</C></R>
@@ -179,9 +150,6 @@
       <R id="R403"><C>bcd_Report_RowCounterCaption</C><C>#</C><C>en</C></R>
 
       <!-- Export general -->
-      <R id="R230"><C>bcd_Export_WYSIWYG</C><C>Export WYSIWYG</C><C>en</C></R>
-      <R id="R231"><C>bcd_Export_FullData</C><C>Export full data</C><C>en</C></R>
-      <R id="R232"><C>bcd_Export_CellData</C><C>Export detail data</C><C>en</C></R>
 
       <R id="R233"><C>bcd_ExportNoColumns</C><C>Please select at least one column or cancel the export.</C><C>en</C></R>
       <R id="R234"><C>bcd_ExportSelectColumns</C><C>Configure Export Columns</C><C>en</C></R>
@@ -208,10 +176,8 @@
       <R id="R143"><C>bcd_Ctrl_Remove</C><C>Remove</C><C>en</C></R>
       <R id="R144"><C>bcd_Ctrl_Selected</C><C>Selected</C><C>en</C></R>
       <R id="R145"><C>bcd_Ctrl_Available</C><C>Available</C><C>en</C></R>
-      <R id="R146"><C>bcd_Ctrl_Name</C><C>Name</C><C>en</C></R>
       <R id="R147"><C>bcd_Ctrl_Apply</C><C>Apply</C><C>en</C></R>
       <R id="R148"><C>bcd_Ctrl_Clear</C><C>Clear</C><C>en</C></R>
-      <R id="R149"><C>bcd_Ctrl_SearchTerm</C><C>Search term..</C><C>en</C></R>
 
       <!-- Grouping Editor -->
       <R id="R150"><C>bcd_GroupingEditor</C><C>Grouping Editor</C><C>en</C></R>
@@ -242,7 +208,6 @@
       <R id="R174"><C>bcd_Rank_Bottom</C><C>Bottom</C><C>en</C></R>
       <R id="R175"><C>bcd_Rank_NoDim</C><C>Add dimension beneath KPI for ranking</C><C>en</C></R>
       <R id="R176"><C>bcd_Rank_NoColKpi</C><C>Ranking and sorting are not available for column KPIs</C><C>en</C></R>
-      <R id="R177"><C>bcd_Rank_Per</C><C>Per</C><C>en</C></R>
       <R id="R178"><C>bcd_Rank_By</C><C>By</C><C>en</C></R>
       <R id="R179"><C>bcd_Rank_All</C><C>All</C><C>en</C></R>
 
@@ -297,7 +262,6 @@
       <R id="R456"><C>bcd_DocUploader_Delete_Confirm</C><C>To delete this document, please hold CTRL while clicking</C><C>en</C></R>
       <R id="R457"><C>bcd_DocUploader_Scope</C><C>Scope</C><C>en</C></R>
       <R id="R458"><C>bcd_DocUploader_Instance</C><C>Instance</C><C>en</C></R>
-      <R id="R459"><C>bcd_DocUploader_Number_Of_Documents</C><C># Documents</C><C>en</C></R>
       <R id="R460"><C>bcd_DocUploader_Loaded_Documents</C><C>Loaded Documents</C><C>en</C></R>
       <R id="R461"><C>bcd_DocUploader_Missing_Required</C><C>Missing Required Documents</C><C>en</C></R>
       <R id="R462"><C>bcd_DocUploader_Number_Of_Categories</C><C># Categories</C><C>en</C></R>
