@@ -36,6 +36,7 @@ import de.businesscode.bcdui.subjectsettings.SecurityException;
 import de.businesscode.bcdui.subjectsettings.SecurityHelper;
 import de.businesscode.bcdui.subjectsettings.SubjectSettings;
 import de.businesscode.bcdui.subjectsettings.config.SubjectFilterType;
+import de.businesscode.bcdui.web.servlets.SubjectPreferences;
 
 /**
  * Enforce SubjectFilters on write
@@ -103,8 +104,10 @@ public class SubjectFilterOnWriteCallback extends WriteProcessingCallback {
       if( ! keyColumnNames.contains(eBi.biId) )
         keyColumnNames.add(eBi.biId);
 
-      // Get permissions
-      eBi.permissions = SecurityHelper.getPermissions(subject, eBi.permissionType);
+      // Get permissions, for a SubjectPreferences type these are the user's SubjectPreferences values
+      eBi.permissionsOrPreferences = SecurityHelper.getPermissions(subject, eBi.permissionType);
+      // Given values of a SubjectPreferences type are checked against the values the user may set, not against the user's SubjectPreferences values
+      eBi.isSubjectPreferencesType = SubjectPreferences.isAllowedAttribute(eBi.permissionType);
     }
   }
 
@@ -139,7 +142,9 @@ public class SubjectFilterOnWriteCallback extends WriteProcessingCallback {
   }
 
   /**
-   * Makes sure the values of the enforcedBis are allowed, an empty value is set to the only allowed value
+   * Makes sure the values of the enforcedBis are allowed, an empty value is set to the only allowed value.
+   * For a SubjectPreferences type, an empty value is set to the user's only SubjectPreferences value,
+   * a given value is checked against the values the user may set, not limited by the user's SubjectPreferences values
    * @param values Values of one row, either the new or the original ones
    * @throws SecurityException if a value is not allowed
    */
@@ -153,11 +158,11 @@ public class SubjectFilterOnWriteCallback extends WriteProcessingCallback {
 
       String value = values.get(eBi.getIdx());
 
-      // We have no value, set it
+      // We have no value, set it (for a SubjectPreferences type from the user's SubjectPreferences values)
       SubjectFilterType st = SubjectSettings.getInstance().getSubjectFilterTypeByName(eBi.permissionName);
       if ((value == null || value.isEmpty()) && (st != null && ! st.isIsNullAllowsAccess())) {
-        if( eBi.permissions.size() == 1 && ! eBi.permissions.contains("*") ) {
-          values.set(eBi.getIdx(), eBi.permissions.iterator().next() );
+        if( eBi.permissionsOrPreferences.size() == 1 && ! eBi.permissionsOrPreferences.contains("*") ) {
+          values.set(eBi.getIdx(), eBi.permissionsOrPreferences.iterator().next() );
           foundMatch = true; // we have a match, because we just set a value to an allowed value
         }
         else
@@ -170,20 +175,28 @@ public class SubjectFilterOnWriteCallback extends WriteProcessingCallback {
       // check if we match permissions by "like"
       else if (st != null && st.getOp().equals("like")) {
         boolean likeMatch = false;
-        for (String perm : eBi.permissions) {
+        for (String perm : eBi.permissionsOrPreferences) {
           Pattern pattern = Pattern.compile(perm.replace("*", ".+"), Pattern.CASE_INSENSITIVE);
           Matcher matcher = pattern.matcher(value);
           likeMatch |= matcher.find();
           if (likeMatch)
             break;
         }
-        if (! likeMatch && ! eBi.permissions.contains("*"))
+        if (! likeMatch && ! eBi.permissionsOrPreferences.contains("*"))
           foundMissMatch = true;
         else
           foundMatch = true;
       }
+      // SubjectPreferences type: a given value is checked against the values the user may set (SubjectPreferences.testValue),
+      // not against eBi.permissionsOrPreferences, which only hold the user's current SubjectPreferences values
+      else if( eBi.isSubjectPreferencesType ) {
+        if( SubjectPreferences.testValue(eBi.permissionType, value) )
+          foundMatch = true;
+        else
+          foundMissMatch = true;
+      }
       // default check if value is permitted
-      else if( ! eBi.permissions.contains(value) && ! eBi.permissions.contains("*"))
+      else if( ! eBi.permissionsOrPreferences.contains(value) && ! eBi.permissionsOrPreferences.contains("*"))
         foundMissMatch = true;
       else
         foundMatch = true;
@@ -210,7 +223,8 @@ public class SubjectFilterOnWriteCallback extends WriteProcessingCallback {
     String biId;
     String permissionType;
     String permissionName;
-    Set<String> permissions;
+    Set<String> permissionsOrPreferences; // for a SubjectPreferences type the user's SubjectPreferences values, otherwise the user's permissions
+    boolean isSubjectPreferencesType; // permissionType is defined as a Setting in subjectPreferences.xml
     int getIdx() {
       return indexOf(columns, biId);
     }
