@@ -319,6 +319,21 @@ public class XMLToDataBase implements XMLEventConsumer {
       logger.debug("NO write processing callbacks found");
     }
 
+    // Columns set by a callback of the BindingSet, like WrsModificationCallback, get their new value from the server after the SubjectFilter callback has run,
+    // so SubjectFilter must not come up with its own value (auto-fill or "Ambiguous") but trust the server for them:
+    // isCoalesce="false": the server always overwrites the value, whatever the client sent, so it is always trusted
+    // isCoalesce="true": the server only sets it if the client sent none, so only an empty value is trusted, a value from the client is checked
+    // Original values of wrs:M and values of wrs:D are always checked, they form the WHERE clause, see SubjectFilterOnWriteCallback
+    if( subjectFilterCallback != null ) {
+      Set<String> trusted = new HashSet<>();
+      Set<String> trustedIfEmpty = new HashSet<>();
+      // Each callback declares what it sets, WrsModificationCallback by its Params, see WriteProcessingCallback.getServerSetBindingItems
+      for( WriteProcessingCallback cb : this.writeProcessingCallbacks )
+        cb.getServerSetBindingItems().forEach((bRef, isCoalesce) -> (isCoalesce ? trustedIfEmpty : trusted).add(bRef));
+      subjectFilterCallback.setTrustedBiIds(trusted);
+      subjectFilterCallback.setTrustedIfEmptyBiIds(trustedIfEmpty);
+    }
+
     // Enforced columns of SubjectFilters with WrsModificationCallback ignore="update" are kept unchanged in wrs:M,
     // only for the WHERE clause, for example an owner column set only on insert, see processEndRow
     whereOnlyColumnNames.clear();

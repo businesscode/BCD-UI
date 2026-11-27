@@ -16,7 +16,9 @@
 package de.businesscode.bcdui.binding.write;
 
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.IntStream;
 
 import de.businesscode.bcdui.binding.BindingItem;
@@ -99,6 +101,16 @@ abstract public class WriteProcessingCallback {
    */
   public void endDataRow(ROW_TYPE rowType, List<String> cValues, List<String> oValues)  throws Exception {
 
+  }
+
+  /**
+   * The BindingItems whose new value this callback sets on the server, available after {@link #initialize()}.
+   * SubjectFilters on write run before the BindingSet's callbacks, they trust these values instead of coming up with their own (auto-fill or "Ambiguous"),
+   * see {@link SubjectFilterOnWriteCallback#setTrustedBiIds}. Override this if the callback sets a BindingItem which may be limited by SubjectFilters.
+   * @return bRef -> isCoalesce (false: always set, whatever the client sent, true: only set if the client sent no value), default is none
+   */
+  public Map<String, Boolean> getServerSetBindingItems() {
+    return Collections.emptyMap();
   }
 
   /**

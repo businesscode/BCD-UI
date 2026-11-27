@@ -50,6 +50,14 @@ public class SubjectFilterOnWriteCallback extends WriteProcessingCallback {
   protected Subject subject = SecurityUtils.getSubject();
   protected List<BindingItem> columns;
   protected boolean conIsAnd;
+  // BindingItems whose new value is set by trusted server code, like WrsModificationCallback, so we neither check nor set it, see setTrustedBiIds.
+  // Applies only for new values (wrs:I, new values of wrs:M), never for the original values of wrs:M or for wrs:D, which form the WHERE clause:
+  // trusting them would allow modifying or deleting rows with values the user may not access
+  // The server always sets the value, whatever the client sent (like WrsModificationCallback with isCoalesce="false")
+  protected Set<String> trustedBiIds = new HashSet<>();
+  // The server sets the value only if the client sent none (like WrsModificationCallback with isCoalesce="true"),
+  // so an empty value is trusted, but a value sent by the client stays in the row and is checked like any other
+  protected Set<String> trustedIfEmptyBiIds = new HashSet<>();
 
   /**
    * Evaluate the SubjectFilter defined and translate it into the enforced BindingItems
@@ -127,9 +135,45 @@ public class SubjectFilterOnWriteCallback extends WriteProcessingCallback {
     while( columns.size() > oValues.size() )
       oValues.add(null);
 
-    if( rowType == ROW_TYPE.M )
-      assureAllowedValues(oValues);
-    assureAllowedValues(cValues);
+    // Original values of wrs:M and values of wrs:D come from the client and form the WHERE clause,
+    // so they are always checked, even for BindingItems whose new value is set by the server (trust only applies to new values)
+    if( rowType == ROW_TYPE.M ) {
+      assureAllowedValues(oValues, false); // WHERE clause of the update
+      assureAllowedValues(cValues, true);  // new values
+    }
+    else if( rowType == ROW_TYPE.D )
+      assureAllowedValues(cValues, false); // WHERE clause of the delete, wrs:D carries its values in wrs:C
+    else
+      assureAllowedValues(cValues, true);  // new values of wrs:I
+  }
+
+  /**
+   * BindingItems whose new value is always set by trusted server code after this callback, whatever the client sent,
+   * like WrsModificationCallback with isCoalesce="false". Their new values are neither checked nor set by this callback.
+   * Original values of wrs:M and values of wrs:D are still checked, as they form the WHERE clause.
+   * @param trustedBiIds
+   */
+  public void setTrustedBiIds(Set<String> trustedBiIds) {
+    this.trustedBiIds = trustedBiIds == null ? new HashSet<>() : trustedBiIds;
+  }
+
+  /**
+   * BindingItems whose new value is set by trusted server code after this callback only if the client sent none,
+   * like WrsModificationCallback with isCoalesce="true". An empty new value is left to the server,
+   * a value sent by the client stays in the row and is therefore checked.
+   * @param trustedIfEmptyBiIds
+   */
+  public void setTrustedIfEmptyBiIds(Set<String> trustedIfEmptyBiIds) {
+    this.trustedIfEmptyBiIds = trustedIfEmptyBiIds == null ? new HashSet<>() : trustedIfEmptyBiIds;
+  }
+
+  /**
+   * @return true if the new value of the BindingItem will be set by trusted server code, so it is neither checked nor set here
+   */
+  protected boolean isSetByServer(String biId, String value) {
+    if( trustedBiIds.contains(biId) )
+      return true;
+    return trustedIfEmptyBiIds.contains(biId) && (value == null || value.isEmpty());
   }
 
   /**
@@ -146,9 +190,10 @@ public class SubjectFilterOnWriteCallback extends WriteProcessingCallback {
    * For a SubjectPreferences type, an empty value is set to the user's only SubjectPreferences value,
    * a given value is checked against the values the user may set, not limited by the user's SubjectPreferences values
    * @param values Values of one row, either the new or the original ones
+   * @param isNewValues true for the new values of wrs:I and wrs:M, only there values set by the server are trusted, see setTrustedBiIds
    * @throws SecurityException if a value is not allowed
    */
-  protected void assureAllowedValues(List<String> values) {
+  protected void assureAllowedValues(List<String> values, boolean isNewValues) {
 
     boolean foundMatch = false;
     boolean foundMissMatch = false;
@@ -157,6 +202,12 @@ public class SubjectFilterOnWriteCallback extends WriteProcessingCallback {
     for( EnforcedBi eBi: enforcedBis ) {
 
       String value = values.get(eBi.getIdx());
+
+      // The server sets the new value after this callback, so we must not come up with our own one, see setTrustedBiIds
+      if( isNewValues && isSetByServer(eBi.biId, value) ) {
+        foundMatch = true;
+        continue;
+      }
 
       // We have no value, set it (for a SubjectPreferences type from the user's SubjectPreferences values)
       SubjectFilterType st = SubjectSettings.getInstance().getSubjectFilterTypeByName(eBi.permissionName);

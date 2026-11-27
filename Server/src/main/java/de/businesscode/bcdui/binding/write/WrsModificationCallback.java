@@ -216,6 +216,18 @@ public class WrsModificationCallback extends WriteProcessingCallback {
   protected Set<BindingItemConfig> getBindingItemConfig() {
     return bindingItemConfig;
   }
+
+  /**
+   * The BindingItems this callback sets on the server, as declared by its Params, available after {@link #initialize()}
+   * @return bRef -> isCoalesce (true: only set if no value is given)
+   */
+  @Override
+  public Map<String, Boolean> getServerSetBindingItems() {
+    Map<String, Boolean> result = new HashMap<>();
+    for( BindingItemConfig c : bindingItemConfig )
+      result.put(c.bindingItemId, c.isCoalesce);
+    return result;
+  }
 }
 
 /**
