@@ -17,6 +17,7 @@ package de.businesscode.bcdui.upload.data;
 
 import de.businesscode.bcdui.toolbox.Configuration;
 import de.businesscode.util.jdbc.Closer;
+import de.businesscode.util.jdbc.DatabaseCompatibility;
 import java.sql.Connection;
 import java.io.IOException;
 import java.io.InputStream;
@@ -76,6 +77,7 @@ import de.businesscode.util.xml.SecureXmlFactory;
  * Only logged-in users are served (401 otherwise). An existing upload can only be accessed by the user who uploaded it
  * or by users with permission bcdUploadTarget:&lt;target BindingSet&gt; or bcdUploadTarget:*, otherwise it is answered as not existing (404).
  * This follows the SubjectFilters of the bcd_dataupload_* BindingSets, which apply to reading them via WrsServlet as well, see {@link #mayAccess}
+ * A GET with {@value #PARAM_NAME_DOWNLOAD}=&lt;uploadId&gt; returns the original file of an upload, as long as it is kept in bcd_dataupload_control
  * Add custom steps in web.xml in the following format:
  * &lt;init-param>
      &lt;param-name>Steps&lt;/param-name>
@@ -100,6 +102,8 @@ public class UploadServlet extends HttpServlet
   public static final String PARAM_NAME_DELETE     = "bcdUploadDelete";
   /** Optional comment of the user for the upload, kept in bcd_dataupload_control.user_comment, only taken with the initial upload of the file (multipart) */
   public static final String PARAM_NAME_COMMENT    = "bcdUploadComment";
+  /** Upload id whose original file is returned as attachment, under its original name (bcd_dataupload_control.source_name), see {@link #downloadFile} */
+  public static final String PARAM_NAME_DOWNLOAD   = "bcdUploadDownload";
   public static final String PARAM_STEPS_SEPARATOR = ",";
   public static final String INIT_PARAM_STEPS      = "Steps";
   public static final String PART_FILENAME         = "bcdUploadfile"; // To be used as file selector input's id in the HTML form
@@ -129,6 +133,16 @@ public class UploadServlet extends HttpServlet
     // BindingSets the current user may upload into
     if(request.getParameter(PARAM_NAME_TARGETS) != null) {
       writeUploadTargets(response);
+      return;
+    }
+
+    // Download of the original file of an upload
+    String downloadId = request.getParameter(PARAM_NAME_DOWNLOAD);
+    if(downloadId != null) {
+      if(! mayAccess(downloadId))
+        sendError(response, HttpServletResponse.SC_NOT_FOUND);
+      else
+        downloadFile(downloadId, response);
       return;
     }
 
@@ -410,6 +424,49 @@ public class UploadServlet extends HttpServlet
     BindingSet bs  = Bindings.getInstance().get("bcd_dataupload_control", new ArrayList<String>());
     Connection con = Configuration.getInstance().getManagedConnection(bs.getJdbcResourceName());
     return con;
+  }
+
+  /**
+   * Writes the original file of an upload (bcd_dataupload_control.file_blob) as attachment with its original name.
+   * 404 if the upload or its file does not exist (anymore), see {@link UploadCleanup}
+   * @param uploadId
+   * @param response
+   * @throws ServletException
+   */
+  protected void downloadFile(String uploadId, HttpServletResponse response) throws ServletException {
+    String sql = getTransformSQL("#set( $k = $bindings.bcd_dataupload_control ) SELECT $k.sourceName_, $k.fileBlob_ FROM $k.getPlainTableName() WHERE $k.uploadId_ = ?");
+    PreparedStatement ps = null;
+    java.sql.ResultSet rs = null;
+    try {
+      ps = getControlConnection().prepareStatement(sql);
+      ps.setString(1, uploadId);
+      rs = ps.executeQuery();
+      if(! rs.next()) {
+        response.sendError(HttpServletResponse.SC_NOT_FOUND);
+        return;
+      }
+      // Read the columns in their order, some drivers do not allow going back to an earlier column
+      String sourceName = rs.getString(1);
+      InputStream blob = DatabaseCompatibility.getInstance().getBlobInputStream("bcd_dataupload_control", rs, 2);
+      if(blob == null) {
+        response.sendError(HttpServletResponse.SC_NOT_FOUND);
+        return;
+      }
+      String name = sourceName == null || sourceName.isEmpty() ? uploadId : sourceName;
+      String mimeType = getServletContext().getMimeType(name);
+      response.setContentType(mimeType != null ? mimeType : "application/octet-stream");
+      // ASCII fallback name and the full name per RFC 5987 for umlauts etc.
+      String asciiName = name.replaceAll("[^\\x20-\\x7e]", "_").replace("\"", "_");
+      response.setHeader("Content-Disposition", "attachment; filename=\"" + asciiName + "\"; filename*=UTF-8''"
+          + java.net.URLEncoder.encode(name, StandardCharsets.UTF_8).replace("+", "%20"));
+      try(InputStream is = blob) {
+        IOUtils.copy(is, response.getOutputStream());
+      }
+    } catch(Exception ex) {
+      throw new ServletException("Download of the file of upload " + uploadId + " failed", ex);
+    } finally {
+      Closer.closeAllSQLObjects(rs, ps);
+    }
   }
 
   private void deleteById(String uploadId) throws Exception{
