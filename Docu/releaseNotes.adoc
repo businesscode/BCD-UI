@@ -42,6 +42,7 @@ ___
   controlled by `bcdui/bnd/wrsAttributes` and `bcdui/bnd/wrsMetaAttribute` in web.xml like the attributes of the BindingItems
 * Security fix, SubjectFilters on write: for update and delete, values limited by SubjectFilters are enforced in the WHERE clause,
   even if not part of the key or `ignore="update"` is set on them. Can be overwritten with a custom write callback on the BindingSet
+* Requests failing with a BCD-UI `SecurityException`, like a missing permission or a value not allowed by SubjectFilters, are answered with HTTP 403 instead of 500
 
 .Incompatibilities:
 * In web.xml, add new env entries `bcdui/bnd/wrsAttributes` and `bcdui/bnd/wrsMetaAttribute`, see `Server/configFiles/WebContent/WEB-INF/web.xml` for backward compatible defaults
