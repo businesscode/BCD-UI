@@ -191,9 +191,13 @@ bcdui.core.DataProvider = class extends bcdui.core.AbstractExecutable
           doc: this.dataDoc,
           onSuccess: function(domDocument) {
 
-            // a customn onSuccess call will be triggered on the next ready state (either reload or saved -> ready)
-            if (this.saveOptions.onSuccess) 
+            // a custom onSuccess call will be triggered on the next ready state (either reload or saved -> ready)
+            if (this.saveOptions.onSuccess)
               this.onReady({ onSuccess: this.saveOptions.onSuccess.bind(this), onlyFuture: true, onlyOnce: true });
+            // same for a pending saveData() Promise
+            const pending = this._takeSaveDataPending();
+            if (pending)
+              this.onReady({ onSuccess: pending.resolve, onlyFuture: true, onlyOnce: true });
 
             // dirty model will become clean by saving it (and so we reach ready state)
             this._uncommitedWrites = false;
@@ -217,6 +221,9 @@ bcdui.core.DataProvider = class extends bcdui.core.AbstractExecutable
             this.setStatus(this.saveFailedStatus);
             if (this.saveOptions.onFailure)
               this.saveOptions.onFailure(msg, jqXHR, textStatus, errorThrown);
+            const pending = this._takeSaveDataPending();
+            if (pending)
+              pending.reject(this.lastFailureStatus);
           }.bind(this),
           onWrsValidationFailure: function(rwsValidationResult) {
             bcdui.log.warn("wrs validation failure");
@@ -225,8 +232,14 @@ bcdui.core.DataProvider = class extends bcdui.core.AbstractExecutable
             this.setStatus(newStatus);
             if (this.saveOptions.onWrsValidationFailure)
               this.saveOptions.onWrsValidationFailure();
+            // The model is ready again, but the data was not saved
+            const pending = this._takeSaveDataPending();
+            if (pending)
+              pending.reject({ msg: "Server side validation failed", wrsValidationResult: rwsValidationResult });
           }.bind(this)
         };
+        // jQuery.ajax calls error with (jqXHR, textStatus, errorThrown), p.onFailure expects the message first like xmlLoader
+        const onAjaxError = (jqXHR, textStatus, errorThrown) => p.onFailure("Posting '" + p.url + "' failed.", jqXHR, textStatus, errorThrown);
 
         // transform model if saveChain is provided or wrs model is used or dp is not a simple model
         var mw = null;
@@ -282,13 +295,17 @@ bcdui.core.DataProvider = class extends bcdui.core.AbstractExecutable
                   url : p.url,
                   data: mw.serialize(),
                   success : p.onSuccess,
-                  error : p.onFailure
+                  error : onAjaxError
                 });
               }
             }.bind(this)
           , onFailure: function() {
               bcdui.log.error({id: this.id, message: "BCD-UI: Failed transforming save model: '" + this.id});
+              this.lastFailureStatus = { msg: "Failed transforming save model: '" + this.id + "'" };
               this.setStatus(this.saveFailedStatus);
+              const pending = this._takeSaveDataPending();
+              if (pending)
+                pending.reject(this.lastFailureStatus);
             }.bind(this)
           });
         }
@@ -304,7 +321,7 @@ bcdui.core.DataProvider = class extends bcdui.core.AbstractExecutable
               url : p.url,
               data: this.serialize(),
               success : p.onSuccess,
-              error : p.onFailure
+              error : onAjaxError
             });
           }
         }
@@ -1344,28 +1361,102 @@ bcdui.core.DataProvider = class extends bcdui.core.AbstractExecutable
   /**
    * asynchronously fetch data for this data provider.
    *
-   * @return {Promise<bcdui.core.DataProvider>} resolving once data has been loaded, first argument is this instance
+   * Without reload, data already there is kept, including local changes. With reload, local changes are discarded.
+   *
+   * @param {Object}  [args]
+   * @param {boolean} [args.reload=false] - load the data again, also if it is already there. A running save is finished first.
+   *   For a ModelWrapper, this runs the transformation again, it does not reload its input models
+   * @return {Promise<bcdui.core.DataProvider>} resolving once data has been loaded, first argument is this instance.
+   *   Rejects if loading fails, with lastFailureStatus of the data provider {msg, jqXHR, textStatus, errorThrown} if available
    * @example
-   * new bcdui.core.SimpleModel("data.xml").fetchData().then((dp)=>{ console.info(dp.getData()); })
+   * let sm = new bcdui.core.SimpleModel("data.xml");
+   * sm.fetchData()
+   *   .then((dp)=>{ console.info(dp.getData()); });
+   * @example
+   * // Get the current data from the server, discarding local changes
+   * await sm.fetchData({ reload: true });
    */
-  fetchData() {
-    return new Promise(function(resolve) {
+  fetchData(args) {
+    return new Promise(function(resolve, reject) {
       resolve = resolve.bind(undefined, this); // resolve passing 'this' as argument
+      const onFailure = () => reject(this.lastFailureStatus || { msg: "Loading '" + this.id + "' failed" });
+      const reload = () => {
+        this.execute(true);
+        this.onceReady({ onSuccess: resolve, onFailure: onFailure });
+      };
 
-      if (this._uncommitedWrites) { // if has pending writes, wait till .fire() via onChange listener
+      if (args && args.reload) {
+        // While saving, a reload would be skipped, so wait for the save to end first
+        if (this.status.equals(this.savingStatus))
+          this.onceReady({ onSuccess: reload, onFailure: onFailure });
+        else
+          reload();
+      } else if (this._uncommitedWrites) { // if has pending writes, wait till .fire() via onChange listener
         this.onChange({
           callback : resolve,
           onlyOnce : true
         });
       } else if (this.isReady()) { // if ready, resolve instantly
         resolve();
-      } else { // else, resolve via .onReady
+      } else { // else, resolve via .onReady, reject if it gets into a failed status
         this.onceReady({
           onSuccess : resolve,
+          onFailure : onFailure,
           executeIfNotReady : true
         });
       }
     }.bind(this));
+  }
+
+  /**
+   * asynchronously save the data of this data provider, sibling of {@link bcdui.core.DataProvider#fetchData fetchData()}.
+   * Like {@link bcdui.core.DataProvider#sendData sendData()}, but waits for the data provider to be ready (incl. uncommitted writes) and returns a Promise.
+   * saveOptions.onSuccess and onFailure are called as well.
+   *
+   * Overlapping calls and data changed meanwhile:
+   * - Saving sends the data as it is at the time of sending (not the time of calling saveData). When the Promise resolves, all changes made before the call are saved.
+   * - Calling saveData() while a save is running, also twice in a row without waiting: the call waits for that save to end, then saves again, including changes made in the meantime.
+   * - With saveOptions.reload = true, the reload after a save replaces the data, so changes made while saving are lost. Don't change the data until the Promise has resolved.
+   *
+   * @param {Object} [args] - same as for {@link bcdui.core.DataProvider#sendData sendData()}
+   * @return {Promise<bcdui.core.DataProvider>} resolving once the data has been saved (and reloaded if saveOptions.reload), first argument is this instance.
+   *   Rejects if saving fails, with lastFailureStatus {msg, jqXHR, textStatus, errorThrown}, jqXHR gives access to the HTTP status, like 403 if not allowed,
+   *   or with {msg, wrsValidationResult} if the server side validation failed
+   * @example
+   * const model = await new bcdui.core.AutoModel({ bindingSetId: "myBs", bRefs: "id status", filterElement: "id = '42'" }).fetchData();
+   * model.tblUpdate({ filter: { id: "42" }, wrsC: { status: "done" } });
+   * try {
+   *   await model.saveData();
+   * } catch (failure) {
+   *   if (failure.jqXHR && failure.jqXHR.status == 403) alert("Not allowed");
+   * }
+   * @example
+   * // The same with then() and catch() of the Promise
+   * model.saveData()
+   *   .then(dp => console.info("Saved " + dp.id))
+   *   .catch(failure => alert(failure.jqXHR && failure.jqXHR.status == 403 ? "Not allowed" : failure.msg));
+   */
+  saveData(args) {
+    return this.fetchData().then(() => {
+      // A save started in the meantime, e.g. by a second saveData() in the same tick: wait for it, then save again
+      if (this.status.equals(this.savingStatus))
+        return this.saveData(args);
+      return new Promise((resolve, reject) => {
+        // Settled by _save, see _takeSaveDataPending
+        this._saveDataPending = { resolve: resolve.bind(undefined, this), reject: reject };
+        this.sendData(args);
+      });
+    });
+  }
+
+  /**
+   * @return {Object} the pending saveData() Promise's {resolve, reject}, cleared so that it is settled only once, or null
+   * @private
+   */
+  _takeSaveDataPending() {
+    const pending = this._saveDataPending || null;
+    this._saveDataPending = null;
+    return pending;
   }
 }; // Create class: bcdui.core.DataProvider
 
