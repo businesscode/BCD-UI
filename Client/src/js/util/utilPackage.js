@@ -602,17 +602,40 @@ bcdui.util =
   /**
    * sets a subject preference
    * @param {string}    name     The name of the subjectSetting
-   * @param {string}    value    The value of for the subjectSetting specified by the name parameter. Can be a comma-separated value list
+   * @param {(string|Array<string>)} value The value(s) for the subjectSetting specified by the name parameter, replacing its current ones. Several values as array or comma-separated
    * @param {function}  callback The function which is called after a successful call of the subjectPreferences servlet
+   * @return {jqXHR} thenable, can be awaited, it rejects with the jqXHR if setting fails, for example with HTTP status 403 for a value which is not allowed
+   * @example
+   * bcdui.util.setSubjectPreference("bcd_i18n:lang", "de").then(() => location.reload(), jqXHR => alert("Failed with " + jqXHR.status));
+   * @example
+   * bcdui.util.setSubjectPreference("bcdSubjectsPreferences:ctr", ["DE", "FR"]);
   */
   setSubjectPreference: (name, value, callback) => {
     var success = callback || function(){};
-    jQuery.ajax({
+    // The servlet takes several values comma-separated
+    var valueStr = Array.isArray(value) ? value.join(",") : value;
+    return jQuery.ajax({
       method: "POST",
-      url : bcdui.contextPath + "/bcdui/servlets/SubjectPreferences?value="+bcdui.util.encodeURI(value)+"&name=" + bcdui.util.encodeURI(name),
+      url : bcdui.contextPath + "/bcdui/servlets/SubjectPreferences?value="+bcdui.util.encodeURI(valueStr)+"&name=" + bcdui.util.encodeURI(name),
       success : success
     });
   },
+
+  /**
+   * gets the current values of a subject preference, sibling of {@link bcdui.util.setSubjectPreference}
+   * @param {string} name The name of the subjectSetting, like "bcd_i18n:lang"
+   * @return {Promise<Array<string>>} resolving with the current values, an empty array if none is set. Rejects if reading fails
+   * @example
+   * const countries = await bcdui.util.getSubjectPreference("bcdSubjectsPreferences:ctr");
+   * @example
+   * // Remember and restore later
+   * const before = await bcdui.util.getSubjectPreference("bcdSubjectsPreferences:ctr");
+   * await bcdui.util.setSubjectPreference("bcdSubjectsPreferences:ctr", before);
+   */
+  getSubjectPreference: (name) =>
+    // The servlet returns a Wrs with one row per value, columns right_type and right_value
+    new bcdui.core.SimpleModel({ url: bcdui.contextPath + "/bcdui/servlets/SubjectPreferences" }).fetchData()
+      .then(m => m.tblSelect({ filter: { right_type: name } }).map(r => r.wrsC.right_value)),
 
   /**
    * returns an object map holding information for a binding's items (id, description and type)

@@ -433,15 +433,10 @@ bcdui.i18n = Object.assign(bcdui.i18n,
    * this function requires the mapped SubjectPreferences servlet and a subjectPreferences.xml holding
    * an entry for <cnf:Setting name="bcd_i18n:lang">
    * @param {string} lang - the language code
+   * @return {jqXHR} thenable of the request, it rejects with the jqXHR if the language could not be set, for example with HTTP status 403 for a language which is not allowed
    */
   switchLanguage: function(lang){
-    jQuery.ajax({
-      method: "POST",
-      url : bcdui.contextPath+ "/bcdui/servlets/SubjectPreferences?value="+lang+"&name=bcd_i18n:lang",
-      success : function (data, successCode, jqXHR) {
-        location.href = location.href;
-      }
-    });
+    return bcdui.util.setSubjectPreference("bcd_i18n:lang", lang, () => { location.href = location.href; });
   }
 });
 
