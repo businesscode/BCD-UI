@@ -70,7 +70,7 @@ bcdui.core.SimpleModel = class extends bcdui.core.AbstractUpdatableModel
    * @property {Object}                                        [saveParameters]         - An object, where each property holds a DataProvider, used as a transformation parameters.
    * @property {boolean}                                       [reload=false]           - Useful especially for models of type SimpleModel for refreshing from server after save
    * @property {function}                                      [onSuccess]              - Callback after saving (and optionally reloading) was successfully finished
-   * @property {function}                                      [onFailure]              - Callback on failure, is called if error occurs
+   * @property {function}                                      [onFailure]              - Callback on failure, is called if error occurs, with msg, jqXHR (for its HTTP status, not given for a SOAP fault in a successful response), textStatus, errorThrown. These are also available in lastFailureStatus of the model
    * @property {function}                                      [onWrsValidationFailure] - Callback on serverside validate failure, if omitted the onFailure is used in case of validation failures
    * @property {bcdui.core.DataProvider}                       [urlProvider]            - dataProvider holding the request url (by default taken from the args.url).
    */

@@ -210,11 +210,13 @@ bcdui.core.DataProvider = class extends bcdui.core.AbstractExecutable
               this.setStatus(this.savedStatus); // otherwise we set it 'normally' with firing events
 
           }.bind(this),
-          onFailure: function(msg) {
+          onFailure: function(msg, jqXHR, textStatus, errorThrown) {
             bcdui.log.error({id: this.id, message: "BCD-UI: Failed saving model: '"+this.id+"', '"+msg+"'"});
+            // Like for loading, see SimpleModel, jqXHR gives access to the HTTP status, it is not given for a SOAP fault in a successful response
+            this.lastFailureStatus = {msg, jqXHR, textStatus, errorThrown};
             this.setStatus(this.saveFailedStatus);
             if (this.saveOptions.onFailure)
-              this.saveOptions.onFailure();
+              this.saveOptions.onFailure(msg, jqXHR, textStatus, errorThrown);
           }.bind(this),
           onWrsValidationFailure: function(rwsValidationResult) {
             bcdui.log.warn("wrs validation failure");
