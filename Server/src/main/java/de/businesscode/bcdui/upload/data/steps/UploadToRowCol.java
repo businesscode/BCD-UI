@@ -46,7 +46,7 @@ import de.businesscode.util.jdbc.Closer;
  */
 public class UploadToRowCol implements IUploadStep, IUploadToRowColCallback
 {
-  public static String STEP_ID = "BCD_UPLOAD_TOROWCOL";
+  public static String STEP_ID = "BCD_UPLOAD_TO_ROWCOL";
 
   public static final int NON_DATA_COLUMNS = 2; // uploadId and rowNumber, formulaCols is handled separately
 

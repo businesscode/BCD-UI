@@ -91,7 +91,7 @@ public class UploadControlSteps {
    */
   public void writeStepsResponse(Writer writer, String uploadId) throws IOException {
     writer.append("<Wrs xmlns=\"http://www.businesscode.de/schema/bcdui/wrs-1.0.0\"><Header><Columns>");
-    writer.append("<C id=\"uploadId\"/><C id=\"stepId\"/><C id=\"rc\"/><C id=\"message\"/>");
+    writer.append("<C pos=\"1\" id=\"uploadId\"/><C pos=\"2\" id=\"stepId\"/><C pos=\"3\" id=\"rc\"/><C pos=\"4\" id=\"message\"/>");
     writer.append("</Columns></Header><Data>");
     for(UploadControlSteps.Step step: steps) {
       writer.append("<R>");

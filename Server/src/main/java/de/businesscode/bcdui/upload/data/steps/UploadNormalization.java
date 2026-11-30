@@ -22,7 +22,7 @@ import de.businesscode.sqlengine.SQLEngine;
  * so the time part is still there if the column is mapped to a TIMESTAMP later
  */
 public class UploadNormalization implements IUploadStep {
-  private static final String STEP_ID = "BCD_UPLOAD_NORMALIZATION";
+  public static final String STEP_ID = "BCD_UPLOAD_NORMALIZATION";
   private UploadControl uc;
   private final String skipHeaderClause;
 

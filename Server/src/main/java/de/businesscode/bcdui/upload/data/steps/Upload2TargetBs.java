@@ -48,7 +48,7 @@ import de.businesscode.sqlengine.SQLEngine;
  * </ul>
  */
 public class Upload2TargetBs implements IUploadStep {
-  private static String STEP_ID = "BCD_UPLOAD_2TARGETBS";
+  public static String STEP_ID = "BCD_UPLOAD_2TARGETBS";
 
   /** Optional BindingItem of the target BindingSet receiving the upload id */
   public static final String BI_UPLOAD_ID = "bcd_uploadId";

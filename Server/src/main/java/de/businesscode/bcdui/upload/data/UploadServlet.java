@@ -394,12 +394,13 @@ public class UploadServlet extends HttpServlet
   @Override
   public void init() throws ServletException {
     super.init();
-    stepImpls.put("BCD_UPLOAD_CLEANUP",       UploadCleanup.class);
-    stepImpls.put("BCD_UPLOAD_TO_ROWCOL",     UploadToRowCol.class);
-    stepImpls.put("BCD_UPLOAD_HEURISTIC",     UploadHeuristic.class);
-    stepImpls.put("BCD_UPLOAD_NORMALIZATION", UploadNormalization.class);
-    stepImpls.put("BCD_UPLOAD_BIVALIDATE",    UploadBindingItemValidate.class);
-    stepImpls.put("BCD_UPLOAD_2TARGETBS",     Upload2TargetBs.class);
+    // Registered under their STEP_ID, which is also the name of their step result, so requesting and reading a step use the same name
+    stepImpls.put(UploadCleanup.STEP_ID,             UploadCleanup.class);
+    stepImpls.put(UploadToRowCol.STEP_ID,            UploadToRowCol.class);
+    stepImpls.put(UploadHeuristic.STEP_ID,           UploadHeuristic.class);
+    stepImpls.put(UploadNormalization.STEP_ID,       UploadNormalization.class);
+    stepImpls.put(UploadBindingItemValidate.STEP_ID, UploadBindingItemValidate.class);
+    stepImpls.put(Upload2TargetBs.STEP_ID,           Upload2TargetBs.class);
     String userSteps = getInitParameter(INIT_PARAM_STEPS);
     if(userSteps == null)
       return;

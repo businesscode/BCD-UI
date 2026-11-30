@@ -34,7 +34,7 @@ import de.businesscode.sqlengine.SQLEngine;
  */
 public class UploadBindingItemValidate implements IUploadStep {
 
-  public static String STEP_ID = "BCD_UPLOAD_BINDINGITEMVALIDATE";
+  public static String STEP_ID = "BCD_UPLOAD_BIVALIDATE";
 
   public static enum Severity {
     OK(0), INFO(2), WARNING(4), ERROR(8), SEVERE(16);
