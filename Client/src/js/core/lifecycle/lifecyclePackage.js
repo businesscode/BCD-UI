@@ -311,6 +311,8 @@ bcdui.core.lifecycle =
     _Alerter: class {
 
       constructor(args) {
+        this._history = [];
+        this.showHistory = args.showHistory || false;
         this.position = (args && args.position) || "right";
         this.cssClassPos = this.position == "left" ? "left" : "right";
         jQuery("#bcdAlerter").remove();
@@ -322,15 +324,21 @@ bcdui.core.lifecycle =
       info   (message, delay, customCss) { return this._message(message, delay, "bcdInfo",    customCss || "fas fa-info");  }
 
       close(uuid) {
-        jQuery("#bcdAlerter").find("*[nId='" + uuid + "']").removeClass("bcdSlideIn").addClass("bcdSlideOut");
+        if (uuid == "history")
+          jQuery("#bcdAlerter").find("*[nId='" + uuid + "']").toggleClass("bcdSlideIn bcdSlideOut");
+        else
+          jQuery("#bcdAlerter").find("*[nId='" + uuid + "']").removeClass("bcdSlideIn").addClass("bcdSlideOut");
         setTimeout(function() {
-          jQuery("#bcdAlerter").find("*[nId='" + uuid + "']").remove();
+          if (uuid != "history")
+            jQuery("#bcdAlerter").find("*[nId='" + uuid + "']").remove();
           if (jQuery("#bcdAlerter > div").length == 0)
             jQuery("#bcdAlerter").hide();
         }, 1000);
       }
 
       _message(message, delay, cssClass, iconCssClass) {
+
+        const dt = new Date().toLocaleTimeString();
 
         // lazy init
         if (jQuery("#bcdAlerter").length == 0) {
@@ -347,18 +355,53 @@ bcdui.core.lifecycle =
         if (isNaN(delayMs))
           delayMs = 5000;
 
-        const msg = bcdui.i18n.syncTranslateFormatMessage({msgid: message}) || message;
+        this._history.push(dt + bcdui.core.magicChar.separator + cssClass + bcdui.core.magicChar.separator + iconCssClass + bcdui.core.magicChar.separator + message);
+        if (this._history.length > 50) this._history.shift();
+
+        if (this.showHistory)
+          this._showHistory();
+
+        let msg = bcdui.i18n.syncTranslateFormatMessage({msgid: message}) || message;
+        msg = bcdui.util.escapeHtml(msg.replace(/\<br\>/ig, "%BCD_BR%"));
+        msg = msg.replaceAll("%BCD_BR%", "<br></br>");
         const nId = bcdui.util.getUuid();
-        const iconText = this.cssClassPos == "left" ? "<div>" + bcdui.util.escapeHtml(msg) + "</div><i class='"+iconCssClass+"'></i>" : "<i class='"+iconCssClass+"'></i><div>"+bcdui.util.escapeHtml(msg) + "</div>";
+        const iconText = this.cssClassPos == "left" ? "<div><span class='ts'>"+dt+"</span><span>" + msg + "</span></div><i class='"+iconCssClass+"'></i>" : "<i class='"+iconCssClass+"'></i><div><span class='ts'>"+dt+"</span><span>"+msg + "</span></div>";
         jQuery("#bcdAlerter").prepend("<div class='bcdSlideIn " + this.cssClassPos + " bcdAlert "+cssClass+"' nId='"+nId+"' >"+iconText+"</div>");
         jQuery("#bcdAlerter").show();
-    
+
         if (delayMs != -1) {
           setTimeout(function() {
             this.close(nId);
           }.bind(this), delayMs);
         }
         return nId;
+      }
+
+      _showHistory() {
+        let ul = "<ul>";
+        this._history.reverse().forEach(function(e) {
+          const i = e.split(bcdui.core.magicChar.separator);
+          ul += ("<li><span>" + i[0] + "</span><i class='"+i[1]+" "+i[2]+"'></i><span>" + bcdui.util.escapeHtml(i[3]) + "</span></li>");
+        });
+        ul += "</ul>";
+        
+        const nId = "history";
+        const cssClass="bcdLog";
+        const iconCssClass= "fas fa-scroll";
+        const iconText = this.cssClassPos == "left" ? "<div>" + ul + "</div><i class='"+iconCssClass+"'></i>" : "<i class='"+iconCssClass+"'></i><div>" + ul + "</div>";
+        
+        const isSlideIn = jQuery("#bcdAlerter").find("*[nId='" + nId + "']").hasClass("bcdSlideIn");
+        const newClass = isSlideIn ? "bcdSlideIn" : "bcdSlideOut";  
+        if (jQuery("#bcdAlerter").find("*[nId='" + nId + "']").length > 0) {
+          jQuery("#bcdAlerter").find("*[nId='" + nId + "']").find("ul").replaceWith(ul);
+        }
+        else {
+          jQuery("#bcdAlerter").append("<div class='instant bcdSlideOut " + this.cssClassPos + " bcdAlert bcdHistory "+cssClass+"' nId='"+nId+"'>"+iconText+"</div>");
+          setTimeout(function() {
+            jQuery("#bcdAlerter").find(".bcdHistory").removeClass("instant");
+          }, 1000);
+        }
+        jQuery("#bcdAlerter").show();
       }
     }
 }
@@ -371,4 +414,4 @@ bcdui.wkModels.bcdDimensions = new bcdui.core.SimpleModel({ id: "bcdDimensions",
 bcdui.wkModels.bcdCategories = new bcdui.core.SimpleModel({ id: "bcdCategories",  url: bcdui.contextPath + "/bcdui/conf/categories.xml" });
 bcdui.wkModels.bcdRowIdent = new bcdui.core.StringDataProvider( { id: "bcdRowIdent", name: "bcdRowIdent", value: "" } );
 bcdui.wkModels.bcdColIdent = new bcdui.core.StringDataProvider( { id: "bcdColIdent", name: "bcdColIdent", value: "" } );
-bcdui.bcdAlerter = new bcdui.core.lifecycle._Alerter({position: "right"});
+bcdui.bcdAlerter = new bcdui.core.lifecycle._Alerter({position: "right", showHistory: true});
