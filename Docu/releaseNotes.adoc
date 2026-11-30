@@ -44,6 +44,17 @@ ___
 * Security fix, SubjectFilters on write: for update and delete, values limited by SubjectFilters are enforced in the WHERE clause,
   even if not part of the key or `ignore="update"` is set on them. Can be overwritten with a custom write callback on the BindingSet
 * Requests failing with a BCD-UI `SecurityException`, like a missing permission or a value not allowed by SubjectFilters, are answered with HTTP 403 instead of 500
+* Data upload
+    - New request parameter `bcdUploadTargets` of `UploadServlet` returns the BindingSets the current user may upload into
+    - Upload targets are now defined on server by BindingSets defining the security operation `upload`,
+      `<SubjectSettings><Security><Operation name="upload" permission="…"/></Security></SubjectSettings>`, data is only uploaded into these and only with the permission they defined
+    - New request parameter `bcdUploadDownload=<uploadId>` of `UploadServlet` returns the original file of an upload as attachment with its original name, limited to users with access to the upload
+    - New request parameter `bcdUploadComment` of `UploadServlet` sets the user comment of an upload (`bcd_dataupload_control.USER_COMMENT`), only with the initial upload of the file
+    - New `bcd_dataupload_control.COMMIT_TS` is set when the data was transferred to the target table (`BCD_UPLOAD_2TARGETBS`, custom steps call `UploadControl.setCommitTs()`).
+    - Step `BCD_UPLOAD_CLEANUP` can keep committed bcd_dataupload_control entries according to `bcdui/upload/cleanupCommittedDays` (default 8, negative = forever)
+    - `BCD_UPLOAD_2TARGETBS` fills the target BindingItems `bcd_uploadId` and `bcd_rowNumber` (row in the source file) if the target BindingSet has them
+    - Keeps track now of Excel formula cells, per row in staging (`bcd_dataupload_rowcol.FORMULA_COLS`) and their counted number in control (`bcd_dataupload_control.FORMULA_CELLS`)
+    - `BCD_UPLOAD_TO_ROWCOL` skips rows without any value (gaps, formatted but empty rows below the data), but `ROW_NUMBER` still matches the row in the file and can have gaps
 
 .Incompatibilities:
 * In web.xml, add new env entries `bcdui/bnd/wrsAttributes` and `bcdui/bnd/wrsMetaAttribute`, see `Server/configFiles/WebContent/WEB-INF/web.xml` for backward compatible defaults
@@ -61,6 +72,19 @@ ___
   Before, a nested option of the chart like `legend: {...}` replaced the one of `OPTIONS` completely, now its properties are merged into it
 * ChartEchart: Per default charts now produce less empty space left and right
 * custom columnfilter valueCaptionProvider providers need to resolve with an object (before it resolved with values): {values, limitReached} where values is as before, limitReached is a boolean indicating if not all single values are available (default limit 900).
+* Data upload
+    - Upload targets need the mentioned security operation `upload`
+    - An upload (further steps, error download, delete, download of the file, its rows via WrsServlet) is only accessible to the user who uploaded it
+      or with permission `bcdUploadTarget:<target BindingSet>` or `bcdUploadTarget:*`, otherwise HTTP 404 as if it did not exist.
+    - Required SubjectFilterTypes `bcdUploadOwner` and `bcdUploadTarget` in subjectSettings.xml
+    - Changed `bcd_dataupload_*` BindingSets with new required columns `bcd_dataupload_control.COMMIT_TS`, `.FORMULA_CELLS`
+    - Upload id: new uploads get a random UUID (36 characters) as `uploadId` instead of a number
+    - Step results of `BCD_UPLOAD_TO_ROWCOL` and `BCD_UPLOAD_BIVALIDATE` are now named like the steps (were `BCD_UPLOAD_TOROWCOL` and `BCD_UPLOAD_BINDINGITEMVALIDATE`),
+      clients reading them from the step response or `bcd_dataupload_controlstep` need to use the new names
+    - Excel (`BCD_UPLOAD_TO_ROWCOL`): numeric values were imported in their display format (e.g. "77,653" for 77652.895 with format `#,##0`).
+      Now per default the full precision is imported, without thousands separator; percent cells deliver the factor (0.5 instead of 50%).
+      The time part of date-times is now preserved for target BindingItens of type timestamp
+      To get the old behaviour back, set `bcdui/upload/excelImportWithDisplayFormat` to true
 ---.
 
 ___
