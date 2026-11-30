@@ -228,6 +228,19 @@ public class WrsModificationCallback extends WriteProcessingCallback {
       result.put(c.bindingItemId, c.isCoalesce);
     return result;
   }
+
+  /**
+   * Evaluates the expression of a BindingItem's Param, for use outside of writing a Wrs, like the data upload
+   * @param bRef
+   * @return the value, null if this callback does not set the BindingItem
+   */
+  @Override
+  public String getServerSetValue(String bRef) {
+    for( BindingItemConfig c : bindingItemConfig )
+      if( c.bindingItemId.equals(bRef) )
+        return evalValue(c);
+    return null;
+  }
 }
 
 /**

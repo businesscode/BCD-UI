@@ -148,6 +148,32 @@ public class SubjectFilterOnWriteCallback extends WriteProcessingCallback {
   }
 
   /**
+   * The value an empty value of an enforced BindingItem is set to, available after {@link #endHeader}.
+   * Used by the data upload, which writes this value with INSERT ... SELECT instead of per row.
+   * Does not consider BindingItems set by the server (see {@link #setTrustedBiIds}, {@link #setTrustedIfEmptyBiIds}),
+   * the server value has precedence, which callers have to respect
+   * @param biId
+   * @return the only allowed value, null if there is none or several (then an empty value is "Ambiguous") or if empty values are allowed (isNullAllowsAccess)
+   */
+  public String getAutoFillValue(String biId) {
+    for( EnforcedBi eBi: enforcedBis ) {
+      if( ! eBi.biId.equals(biId) )
+        continue;
+      SubjectFilterType st = SubjectSettings.getInstance().getSubjectFilterTypeByName(eBi.permissionName);
+      // No filling: the filter type is unknown, empty values are allowed (isNullAllowsAccess, an empty value stays empty)
+      // or the permissions were not determined yet (endHeader not called)
+      if( st == null || st.isIsNullAllowsAccess() || eBi.permissionsOrPreferences == null )
+        return null;
+      // Filling: the user has exactly one value, the same rule as in assureAllowedValues.
+      // Not for "*" (all values allowed, no specific one to take), none or several values (an empty value is "Ambiguous" there)
+      if( eBi.permissionsOrPreferences.size() == 1 && ! eBi.permissionsOrPreferences.contains("*") )
+        return eBi.permissionsOrPreferences.iterator().next();
+    }
+    // Not an enforced BindingItem or no single value
+    return null;
+  }
+
+  /**
    * BindingItems whose new value is always set by trusted server code after this callback, whatever the client sent,
    * like WrsModificationCallback with isCoalesce="false". Their new values are neither checked nor set by this callback.
    * Original values of wrs:M and values of wrs:D are still checked, as they form the WHERE clause.
@@ -258,7 +284,7 @@ public class SubjectFilterOnWriteCallback extends WriteProcessingCallback {
 
     // We need either at least one match (in case of OR) or all must match
     if( !enforcedBis.isEmpty() && (! foundMatch || (conIsAnd && foundMissMatch)) )
-      throw new SecurityException("Invalid values for enforced bindingItems");
+      throw new SecurityException("Tried to use a value not allowed by the user's SubjectSettings");
   }
 
   /**

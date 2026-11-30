@@ -114,6 +114,18 @@ abstract public class WriteProcessingCallback {
   }
 
   /**
+   * The value this callback sets for a BindingItem of {@link #getServerSetBindingItems()}, evaluated outside of writing a Wrs.
+   * Used by the data upload, which writes with INSERT ... SELECT, so it takes over only these values, once per upload, and does not call {@link #endDataRow}.
+   * Override this together with {@link #getServerSetBindingItems()} for the callback to apply to data uploads as well
+   * @param bRef
+   * @return the value
+   * @throws UnsupportedOperationException if the callback does not provide its values outside of writing a Wrs, the default
+   */
+  public String getServerSetValue(String bRef) {
+    throw new UnsupportedOperationException(getClass().getName() + " does not provide its server set values outside of writing a Wrs, like for the data upload");
+  }
+
+  /**
    * Get pos of a BindingItem in the list of columns
    * @param columns
    * @param bindingItemId
