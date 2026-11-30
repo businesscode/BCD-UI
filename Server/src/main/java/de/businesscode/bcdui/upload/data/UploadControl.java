@@ -178,6 +178,7 @@ public class UploadControl implements AutoCloseable
       rs  = ps.executeQuery();
       if(rs.next()) {
 
+        commitTs = rs.getTimestamp(sqlEngine.getIndex("commitTs"));
         sourceName = rs.getString(sqlEngine.getIndex("sourceName"));
         userId = rs.getString(sqlEngine.getIndex("userId"));
         userComment = rs.getString(sqlEngine.getIndex("userComment"));
@@ -383,9 +384,11 @@ public class UploadControl implements AutoCloseable
     String sql = new SQLEngine().transform(
         "#set( $uc = $bindings.bcd_dataupload_control ) UPDATE $uc.plainTableName SET $uc.commitTs_ = ? WHERE $uc.uploadId_ = ? ");
     try (PreparedStatement ps = getManagedUploadConnection(stepId).prepareStatement(sql)) {
-      ps.setTimestamp(1, new Timestamp(System.currentTimeMillis()));
+      Timestamp now = new Timestamp(System.currentTimeMillis());
+      ps.setTimestamp(1, now);
       ps.setString(2, uploadId);
       ps.executeUpdate();
+      commitTs = now;
     } catch (SQLException ex) {
       throw new UploadException(stepId, UploadException.Reason.SQL_IO_EXCEPTION, ex);
     }
@@ -436,6 +439,13 @@ public class UploadControl implements AutoCloseable
   public void setUser_comment(String userComment) {
     this.userComment = userComment;
     changed = true;
+  }
+
+  /**
+   * @return when the data was transferred to the target table (bcd_dataupload_control.COMMIT_TS), see {@link #setCommitTs}, null if not committed (yet)
+   */
+  public Timestamp getCommitTs() {
+    return commitTs;
   }
 
   public InputStream getFileBlobIs() throws Exception {
@@ -602,6 +612,7 @@ public class UploadControl implements AutoCloseable
   private String userId;
   private String userComment;
   private InputStream fileBlobIs = null;
+  private Timestamp commitTs = null;
 
   // Known after step into bcd_dataupload_rowcol
   private int importColumnCount;
@@ -640,7 +651,7 @@ public class UploadControl implements AutoCloseable
 
   private static final String selectSql =
       "#set( $uc = $bindings.bcd_dataupload_control ) "+
-      " SELECT $uc.uploadId, $uc.sourceName, $uc.userId, $uc.userComment, $uc.rowCount, $uc.columnCount, $uc.formulaCells," +
+      " SELECT $uc.uploadId, $uc.commitTs, $uc.sourceName, $uc.userId, $uc.userComment, $uc.rowCount, $uc.columnCount, $uc.formulaCells," +
       "  $uc.hasHeaderRow, $uc.decimalSeparator, $uc.dateFormat, " +
       "  $uc.delimiter, $uc.columnStartings, $uc.encoding, $uc.quoteChar, " +
       "  $uc.sheetName, $uc.sheetRange, " +

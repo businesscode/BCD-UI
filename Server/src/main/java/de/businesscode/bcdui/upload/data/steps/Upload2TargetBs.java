@@ -97,6 +97,12 @@ public class Upload2TargetBs implements IUploadStep {
   public void process() throws SQLException, IOException, UploadException {
     Connection con = UploadControl.getManagedUploadConnection(this.stepId);
 
+    // Stop, if the data was already transferred, a second run would insert the rows again. To correct rows, a new upload is needed
+    if(uc.getCommitTs() != null) {
+      uc.addStepResult(this.stepId, ReturnCode.ERROR, new JsonLiteral().set("error", "Upload already committed").set("commitTs", uc.getCommitTs().toString()).toJSONString());
+      return;
+    }
+
     // Stop, if we do not know the target BndingSet
     // TODO Message i18n
     if(uc.getTargetBs() == null ) {
