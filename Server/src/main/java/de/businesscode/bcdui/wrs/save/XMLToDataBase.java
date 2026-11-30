@@ -273,9 +273,34 @@ public class XMLToDataBase implements XMLEventConsumer {
       if (se != null && se.getCode() == SecurityException.ErrorCode.REQUIRE_LOGIN)
         throw new SecurityException("Requires Login.", se.getCode());
 
-      // Re-throw to trigger rollback
-      throw new XMLStreamExceptionImpl("Exception occurred when writing a WRS document to database.", new LocationImpl(event.getLocation()), ex);
+      // Re-throw to trigger rollback. The position goes into the message, as XMLStreamException would prefix a given Location with "ParseError at [row,col]",
+      // which is misleading: the Wrs could be parsed, writing it failed. The cause's message tells why, like a value not allowed by SubjectFilters
+      Location loc = event.getLocation();
+      String position = loc != null ? ", at [row,col]:[" + loc.getLineNumber() + "," + loc.getColumnNumber() + "] of the Wrs" : "";
+      throw new XMLStreamExceptionImpl("Exception occurred when writing a WRS document to database" + position + currentRowKeyInfo() + ": " + ex.getMessage(), ex);
     }
+  }
+
+  /**
+   * The key of the row being written, for an exception message. Includes the enforced columns of SubjectFilters, which are part of the WHERE clause.
+   * Only the key, so that no other data of the row ends up in the logs
+   * @return like ", row wrs:M with key id=4711, ctr_code=DE (was ZZ)" or an empty string if no row is being written
+   */
+  private String currentRowKeyInfo() {
+    if (rowElementName == null || columns == null || keyColumnNames == null)
+      return "";
+    StringBuilder sb = new StringBuilder(", row wrs:").append(rowElementName).append(" with key");
+    String sep = " ";
+    for (int i = 0; i < columns.size(); i++) {
+      if (!keyColumnNames.contains(columns.get(i).getId()))
+        continue;
+      sb.append(sep).append(columns.get(i).getId()).append("=").append(i < updateValues.size() ? updateValues.get(i) : "");
+      // The key itself may change on wrs:M
+      if ("M".equals(rowElementName) && i < columnValues.size())
+        sb.append(" (was ").append(columnValues.get(i)).append(")");
+      sep = ", ";
+    }
+    return sb.toString();
   }
 
   /**
@@ -749,6 +774,12 @@ public class XMLToDataBase implements XMLEventConsumer {
     public XMLStreamExceptionImpl(String msg, Location locationPr, Throwable th) {
       super(msg, locationPr, th);
       initCause(th);
+    }
+
+    // Without Location, so that the message is not prefixed with "ParseError at [row,col]" by the JDK (it does that when a Location object is given)
+    // No initCause() here, this constructor of XMLStreamException already sets the cause, initCause() would throw an IllegalStateException
+    public XMLStreamExceptionImpl(String msg, Throwable th) {
+      super(msg, th);
     }
   }
 }
