@@ -358,6 +358,19 @@ input[type='color'] {
     color: var(--bcd-text-color-strong);
   }
 
+  /* The message, a \n in it becomes a line break, long lines still wrap */
+  & > div > div {
+    white-space: pre-line;
+  }
+
+  /* Lists in a message given as DOM node */
+  & > div > div ul,
+  & > div > div ol {
+    margin: 0.2em 0;
+    padding-left: 1.2em;
+    white-space: normal;
+  }
+
   &.left {
     left: 1em;
     align-items: flex-start;

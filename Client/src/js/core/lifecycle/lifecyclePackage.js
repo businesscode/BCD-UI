@@ -308,8 +308,18 @@ bcdui.core.lifecycle =
       bcdui.core.ready(bcdui.wkModels.guiStatus.execute.bind(bcdui.wkModels.guiStatus));
     },
 
+    /**
+     * Implementation of {@link bcdui.bcdAlerter}, documented there, use that instance
+     * @private
+     */
     _Alerter: class {
 
+      /**
+       * @param {Object}  [args]
+       * @param {string}  [args.position="right"]   - "left" or "right", the side of the page the messages slide in
+       * @param {boolean} [args.showHistory=false]  - Whether a collapsed list of the last 50 messages is shown, it opens on click
+       * @private
+       */
       constructor(args) {
         this._history = [];
         this.showHistory = args.showHistory || false;
@@ -355,18 +365,27 @@ bcdui.core.lifecycle =
         if (isNaN(delayMs))
           delayMs = 5000;
 
-        this._history.push(dt + bcdui.core.magicChar.separator + cssClass + bcdui.core.magicChar.separator + iconCssClass + bcdui.core.magicChar.separator + message);
+        // A DOM node (or jQuery object) is inserted as is below, the caller decided to use HTML. A string is translated and escaped
+        const isNode = message instanceof Node || message instanceof jQuery;
+
+        this._history.push({ dt: dt, cssClass: cssClass, iconCssClass: iconCssClass, message: message });
         if (this._history.length > 50) this._history.shift();
 
         if (this.showHistory)
           this._showHistory();
 
-        let msg = bcdui.i18n.syncTranslateFormatMessage({msgid: message}) || message;
-        msg = bcdui.util.escapeHtml(msg.replace(/\<br\>/ig, "%BCD_BR%"));
-        msg = msg.replaceAll("%BCD_BR%", "<br></br>");
+        let msg = "";
+        if (!isNode) {
+          msg = bcdui.i18n.syncTranslateFormatMessage({msgid: message}) || message;
+          msg = bcdui.util.escapeHtml(msg.replace(/\<br\>/ig, "%BCD_BR%"));
+          msg = msg.replaceAll("%BCD_BR%", "<br></br>");
+        }
         const nId = bcdui.util.getUuid();
-        const iconText = this.cssClassPos == "left" ? "<div><span class='ts'>"+dt+"</span><span>" + msg + "</span></div><i class='"+iconCssClass+"'></i>" : "<i class='"+iconCssClass+"'></i><div><span class='ts'>"+dt+"</span><span>"+msg + "</span></div>";
+        const iconText = this.cssClassPos == "left" ? "<div><span class='ts'>"+dt+"</span><span class='msg'>" + msg + "</span></div><i class='"+iconCssClass+"'></i>" : "<i class='"+iconCssClass+"'></i><div><span class='ts'>"+dt+"</span><span class='msg'>"+msg + "</span></div>";
         jQuery("#bcdAlerter").prepend("<div class='bcdSlideIn " + this.cssClassPos + " bcdAlert "+cssClass+"' nId='"+nId+"' >"+iconText+"</div>");
+        // A copy, the history keeps the original for its own copies
+        if (isNode)
+          jQuery("#bcdAlerter").find("*[nId='" + nId + "'] span.msg").append(jQuery(message).clone());
         jQuery("#bcdAlerter").show();
 
         if (delayMs != -1) {
@@ -378,25 +397,37 @@ bcdui.core.lifecycle =
       }
 
       _showHistory() {
-        let ul = "<ul>";
-        this._history.reverse().forEach(function(e) {
-          const i = e.split(bcdui.core.magicChar.separator);
-          ul += ("<li><span>" + i[0] + "</span><i class='"+i[1]+" "+i[2]+"'></i><span>" + bcdui.util.escapeHtml(i[3]) + "</span></li>");
+        // Latest first, slice() keeps the order of _history itself
+        const ul = jQuery("<ul></ul>");
+        this._history.slice().reverse().forEach(function(e) {
+          const li = jQuery("<li><span></span><i></i><span></span></li>");
+          li.children().eq(0).text(e.dt);
+          li.children("i").attr("class", e.cssClass + " " + e.iconCssClass);
+          // A DOM node message as a copy, a string translated and escaped like in the alert itself
+          if (e.message instanceof Node || e.message instanceof jQuery)
+            li.children().eq(2).append(jQuery(e.message).clone());
+          else {
+            const parts = (bcdui.i18n.syncTranslateFormatMessage({msgid: e.message}) || e.message).split(/\<br\>/i);
+            parts.forEach(function(part, idx) {
+              if (idx > 0)
+                li.children().eq(2).append("<br></br>");
+              li.children().eq(2).append(document.createTextNode(part));
+            });
+          }
+          ul.append(li);
         });
-        ul += "</ul>";
-        
+
         const nId = "history";
         const cssClass="bcdLog";
         const iconCssClass= "fas fa-scroll";
-        const iconText = this.cssClassPos == "left" ? "<div>" + ul + "</div><i class='"+iconCssClass+"'></i>" : "<i class='"+iconCssClass+"'></i><div>" + ul + "</div>";
-        
-        const isSlideIn = jQuery("#bcdAlerter").find("*[nId='" + nId + "']").hasClass("bcdSlideIn");
-        const newClass = isSlideIn ? "bcdSlideIn" : "bcdSlideOut";  
+        const iconText = this.cssClassPos == "left" ? "<div><ul></ul></div><i class='"+iconCssClass+"'></i>" : "<i class='"+iconCssClass+"'></i><div><ul></ul></div>";
+
         if (jQuery("#bcdAlerter").find("*[nId='" + nId + "']").length > 0) {
           jQuery("#bcdAlerter").find("*[nId='" + nId + "']").find("ul").replaceWith(ul);
         }
         else {
           jQuery("#bcdAlerter").append("<div class='instant bcdSlideOut " + this.cssClassPos + " bcdAlert bcdHistory "+cssClass+"' nId='"+nId+"'>"+iconText+"</div>");
+          jQuery("#bcdAlerter").find("*[nId='" + nId + "']").find("ul").replaceWith(ul);
           setTimeout(function() {
             jQuery("#bcdAlerter").find(".bcdHistory").removeClass("instant");
           }, 1000);
@@ -414,4 +445,62 @@ bcdui.wkModels.bcdDimensions = new bcdui.core.SimpleModel({ id: "bcdDimensions",
 bcdui.wkModels.bcdCategories = new bcdui.core.SimpleModel({ id: "bcdCategories",  url: bcdui.contextPath + "/bcdui/conf/categories.xml" });
 bcdui.wkModels.bcdRowIdent = new bcdui.core.StringDataProvider( { id: "bcdRowIdent", name: "bcdRowIdent", value: "" } );
 bcdui.wkModels.bcdColIdent = new bcdui.core.StringDataProvider( { id: "bcdColIdent", name: "bcdColIdent", value: "" } );
+/**
+ * Shows short notifications to the user, sliding in at the side of the page and closing after a delay or on click.
+ * A collapsed history of the last 50 messages opens on click.
+ * <p>
+ * A message is either
+ * <ul>
+ *   <li>a string: an i18n key or a text, it is translated and shown as text (HTML is escaped). A \n or &lt;br&gt; becomes a line break</li>
+ *   <li>a DOM node or jQuery object: shown as is, for formatting like lists or bold text. A copy is shown, the caller is responsible for the HTML being safe</li>
+ * </ul>
+ * @example
+ * bcdui.bcdAlerter.success("Data saved");
+ * bcdui.bcdAlerter.error("Saving failed:\nThe value is not allowed", -1);
+ * bcdui.bcdAlerter.warn(jQuery("<div>Please check:<ul><li>Country</li><li>Year</li></ul></div>"));
+ * @namespace bcdui.bcdAlerter
+ */
 bcdui.bcdAlerter = new bcdui.core.lifecycle._Alerter({position: "right", showHistory: true});
+
+/**
+ * Shows a success message
+ * @function success
+ * @memberof bcdui.bcdAlerter
+ * @param {(string|Node|jQuery)} message   - An i18n key or text, or a DOM node or jQuery object to be shown as is, see {@link bcdui.bcdAlerter}
+ * @param {number}               [delay=5000] - Milliseconds until the message closes, -1 keeps it until the user clicks it
+ * @param {string}               [customCss]  - CSS classes of the icon, replacing the default one, like "fas fa-check"
+ * @return {string} Id of the message, see {@link bcdui.bcdAlerter.close}
+ */
+/**
+ * Shows an error message
+ * @function error
+ * @memberof bcdui.bcdAlerter
+ * @param {(string|Node|jQuery)} message   - An i18n key or text, or a DOM node or jQuery object to be shown as is, see {@link bcdui.bcdAlerter}
+ * @param {number}               [delay=5000] - Milliseconds until the message closes, -1 keeps it until the user clicks it
+ * @param {string}               [customCss]  - CSS classes of the icon, replacing the default one, like "fas fa-times"
+ * @return {string} Id of the message, see {@link bcdui.bcdAlerter.close}
+ */
+/**
+ * Shows a warning
+ * @function warn
+ * @memberof bcdui.bcdAlerter
+ * @param {(string|Node|jQuery)} message   - An i18n key or text, or a DOM node or jQuery object to be shown as is, see {@link bcdui.bcdAlerter}
+ * @param {number}               [delay=5000] - Milliseconds until the message closes, -1 keeps it until the user clicks it
+ * @param {string}               [customCss]  - CSS classes of the icon, replacing the default one, like "fas fa-exclamation-triangle"
+ * @return {string} Id of the message, see {@link bcdui.bcdAlerter.close}
+ */
+/**
+ * Shows an information
+ * @function info
+ * @memberof bcdui.bcdAlerter
+ * @param {(string|Node|jQuery)} message   - An i18n key or text, or a DOM node or jQuery object to be shown as is, see {@link bcdui.bcdAlerter}
+ * @param {number}               [delay=5000] - Milliseconds until the message closes, -1 keeps it until the user clicks it
+ * @param {string}               [customCss]  - CSS classes of the icon, replacing the default one, like "fas fa-info"
+ * @return {string} Id of the message, see {@link bcdui.bcdAlerter.close}
+ */
+/**
+ * Closes a message before its delay is over
+ * @function close
+ * @memberof bcdui.bcdAlerter
+ * @param {string} uuid - Id of the message as returned when it was shown
+ */
