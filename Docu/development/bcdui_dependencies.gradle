@@ -43,7 +43,7 @@ dependencies {
   implementation  ('org.apache.commons:commons-fileupload2-jakarta-servlet6:2.0.0-M5') { transitive = false } // vfsservlet (new version for jakarta)
   implementation  ('org.apache.commons:commons-fileupload2-core:2.0.0-M5') { transitive = false }    // vfsservlet (new version for jakarta)
   implementation  ('commons-io:commons-io:2.22.0') { transitive = false }                      // VfsServlet
-  implementation  ('org.apache.commons:commons-text:1.15.0') { transitive = false }                  // Escape Functions
+  implementation  ('org.apache.commons:commons-text:1.15.0') { transitive = false }            // Escape Functions
   implementation  ('commons-logging:commons-logging:1.4.0') { transitive = false }             // DataBaseFileProvider
   implementation  ('org.apache.commons:commons-vfs2:2.10.0') { transitive = false }             // DatbaseFileProvider etc
 
@@ -55,17 +55,17 @@ dependencies {
   implementation  ('org.apache.poi:poi-ooxml:5.5.1') { transitive = false }                    // AbstractExcelSheetWriter
   implementation  ('org.apache.poi:poi-ooxml-lite:5.5.1') { transitive = false }               // AbstractExcelSheetWriter
 
-  implementation  ('org.apache.shiro:shiro-core:2.2.1:jakarta') { transitive = false }         // SubjectFilters
-  implementation  ('org.apache.shiro:shiro-lang:2.2.1') { transitive = false }                 // Menus
-  implementation  ('org.apache.shiro:shiro-cache:2.2.1') { transitive = false }                // SubjectSettings
-  implementation  ('org.apache.shiro:shiro-crypto-hash:2.2.1') { transitive = false }          // SubjectSettings
-  implementation  ('org.apache.shiro:shiro-crypto-core:2.2.1') { transitive = false }          // SubjectSettings
-  implementation  ('org.apache.shiro:shiro-web:2.2.1:jakarta') { transitive = false }          // SubjectSettings
-  runtimeOnly     ('org.apache.shiro:shiro-crypto-cipher:2.2.1') { transitive = false }        // runtime only, needed during run
-  runtimeOnly     ('org.apache.shiro:shiro-config-core:2.2.1') { transitive = false }          // runtime only, needed during run
-  implementation  ('org.apache.shiro:shiro-event:2.2.1') { transitive = false }                // needed by shiro internal
-  runtimeOnly     ('org.apache.shiro:shiro-config-ogdl:2.2.1') { transitive = false }          // runtime only, needed during run
-  runtimeOnly     ('org.apache.shiro:shiro-ehcache:2.2.1') { transitive = false }              // runtime only, needed during run
+  implementation  ('org.apache.shiro:shiro-core:3.0.2') { transitive = false }                 // SubjectFilters
+  implementation  ('org.apache.shiro:shiro-lang:3.0.2') { transitive = false }                 // Menus
+  implementation  ('org.apache.shiro:shiro-cache:3.0.2') { transitive = false }                // SubjectSettings
+  implementation  ('org.apache.shiro:shiro-crypto-hash:3.0.2') { transitive = false }          // SubjectSettings
+  implementation  ('org.apache.shiro:shiro-crypto-core:3.0.2') { transitive = false }          // SubjectSettings
+  implementation  ('org.apache.shiro:shiro-web:3.0.2') { transitive = false }                  // SubjectSettings
+  runtimeOnly     ('org.apache.shiro:shiro-crypto-cipher:3.0.2') { transitive = false }        // runtime only, needed during run
+  runtimeOnly     ('org.apache.shiro:shiro-config-core:3.0.2') { transitive = false }          // runtime only, needed during run
+  implementation  ('org.apache.shiro:shiro-event:3.0.2') { transitive = false }                // needed by shiro internal
+  runtimeOnly     ('org.apache.shiro:shiro-config-ogdl:3.0.2') { transitive = false }          // runtime only, needed during run
+  runtimeOnly     ('org.apache.shiro:shiro-ehcache:3.0.2') { transitive = false }              // runtime only, needed during run
 
   implementation  ('com.google.code.gson:gson:2.14.0') { transitive = false }                  // OAuth2
   implementation  ('org.apache.velocity:velocity-engine-core:2.4.1') { transitive = false }      // SQLEngine
@@ -94,7 +94,7 @@ dependencies {
   runtimeOnly     ('org.apache.logging.log4j:log4j-slf4j2-impl:2.26.0') { transitive = false }   // actual implementation of slf4j using log4j
   runtimeOnly     ('org.apache.logging.log4j:log4j-1.2-api:2.26.0') { transitive = false }       // needed ?  used to divert some 3rd party calls from log4j 1.x to 2.x ?
 
-  runtimeOnly     ('commons-beanutils:commons-beanutils:1.11.0') { transitive = false }           // runtime only, needed by shiro
+  runtimeOnly     ('commons-beanutils:commons-beanutils:1.11.0') { transitive = false }          // runtime only, needed by shiro
   runtimeOnly     ('org.owasp.encoder:encoder:1.4.0') { transitive = false }                     // runtime only, needed by shiro
   runtimeOnly     ('org.apache.commons:commons-compress:1.28.0') { transitive = false }          // runtime only, needed by POI
   implementation  ('org.apache.commons:commons-lang3:3.20.0') { transitive = false }             // needed by velocity, string utils used in various places
