@@ -94,6 +94,10 @@ public class UploadBindingItemValidate implements IUploadStep {
    */
   @Override
   public void process() throws UploadException, SQLException {
+    // The step can be run again, like after the mapping changed, issues of an earlier run do not apply anymore.
+    // Only its own messages are removed, other steps may write to bcd_dataupload_validation as well
+    deleteEarlierIssues();
+
     List<Integer> keyCols = new LinkedList<>();
 
     for(int colNum = 1; colNum <= colCount; colNum++) {
@@ -189,6 +193,24 @@ public class UploadBindingItemValidate implements IUploadStep {
     // Write back the step
     UploadControl.ReturnCode stepRc = errorCount > 0 ? UploadControl.ReturnCode.WARN : UploadControl.ReturnCode.OK;
     uc.addStepResult(STEP_ID, stepRc, new JsonLiteral().set("errorCount", errorCount).toJSONString());
+  }
+
+  /**
+   * Removes the issues written by an earlier run of this step for the upload, identified by the messages of {@link Check}
+   * @throws SQLException
+   */
+  protected void deleteEarlierIssues() throws SQLException {
+    StringBuilder delSQL = new StringBuilder("#set( $val = $bindings.bcd_dataupload_validation ) DELETE FROM $val.plainTableName WHERE $val.uploadId_ = ? AND $val.message_ IN (");
+    for(int c = 0; c < Check.values().length; c++)
+      delSQL.append(c > 0 ? ", ?" : "?");
+    delSQL.append(")");
+    try (PreparedStatement delPs = con.prepareStatement(new SQLEngine().transform(delSQL.toString()))) {
+      int p = 1;
+      delPs.setString(p++, uploadId);
+      for(Check check: Check.values())
+        delPs.setString(p++, check.getMsg());
+      delPs.executeUpdate();
+    }
   }
 
   protected int applyCheck(int colNum, Check check, int comp) throws SQLException {
