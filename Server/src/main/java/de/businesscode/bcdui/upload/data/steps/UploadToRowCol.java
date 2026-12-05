@@ -23,6 +23,9 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+
 import de.businesscode.bcdui.binding.BindingItem;
 import de.businesscode.bcdui.binding.BindingSet;
 import de.businesscode.bcdui.binding.Bindings;
@@ -47,6 +50,8 @@ import de.businesscode.util.jdbc.Closer;
 public class UploadToRowCol implements IUploadStep, IUploadToRowColCallback
 {
   public static String STEP_ID = "BCD_UPLOAD_TO_ROWCOL";
+
+  private static final Logger log = LogManager.getLogger(UploadToRowCol.class);
 
   public static final int NON_DATA_COLUMNS = 2; // uploadId and rowNumber, formulaCols is handled separately
 
@@ -107,7 +112,17 @@ public class UploadToRowCol implements IUploadStep, IUploadToRowColCallback
     try {
       uploadToRowColImpl.process();
     } catch(Exception ex) {
-      throw new UploadException(STEP_ID, UploadException.Reason.FAILED_FILL_ROWCOL, ex);
+      // Database issues are server errors. Parsers may only throw RuntimeExceptions from their callbacks, so the SQLException can be a cause
+      for(Throwable t = ex; t != null; t = t.getCause()) {
+        if(t instanceof SQLException)
+          throw new UploadException(STEP_ID, UploadException.Reason.FAILED_FILL_ROWCOL, ex);
+      }
+      // Otherwise the file could not be read, like a broken file or HTML saved as .xls. That is an issue of the file, not of the server:
+      // The step ends with ERROR, which also stops the following steps of the request, see UploadServlet
+      log.warn("Upload " + uploadId + ": file '" + uc.getSourceName() + "' could not be read: " + ex.getMessage());
+      uc.addStepResult(STEP_ID, UploadControl.ReturnCode.ERROR, new JsonLiteral().set("error", "The file could not be read")
+          .set("detail", ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage()).toJSONString());
+      return;
     }
 
     // Update upload control

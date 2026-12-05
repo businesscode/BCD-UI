@@ -371,6 +371,14 @@ public class UploadControl implements AutoCloseable
   public void addStepResult(String stepId, UploadControl.ReturnCode rc, String jsonData) throws UploadException {
     UploadControlSteps.Step step = new UploadControlSteps.Step(stepId, userId, rc, jsonData);
     steps.appendStep(step);
+    lastStepReturnCode = rc;
+  }
+
+  /**
+   * @return the return code of the step result added last via this instance, i.e. in the current request, null if none was added yet
+   */
+  public UploadControl.ReturnCode getLastStepReturnCode() {
+    return lastStepReturnCode;
   }
 
   /**
@@ -613,6 +621,7 @@ public class UploadControl implements AutoCloseable
   private String userComment;
   private InputStream fileBlobIs = null;
   private Timestamp commitTs = null;
+  private UploadControl.ReturnCode lastStepReturnCode = null;
 
   // Known after step into bcd_dataupload_rowcol
   private int importColumnCount;

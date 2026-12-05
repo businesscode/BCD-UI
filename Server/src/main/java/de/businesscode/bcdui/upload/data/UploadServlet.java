@@ -272,6 +272,10 @@ public class UploadServlet extends HttpServlet
           } catch(SQLException | IOException ex) {
             throw new UploadException(stepId, UploadException.Reason.SQL_IO_EXCEPTION, ex);
           }
+          // A step ending with ERROR or ABORT leaves incomplete data, like no rows for a file which could not be read, so the following steps are not run
+          UploadControl.ReturnCode lastRc = uc.getLastStepReturnCode();
+          if(lastRc != null && lastRc.getValue() >= UploadControl.ReturnCode.ERROR.getValue())
+            break;
         }
       }
       uc.close();
