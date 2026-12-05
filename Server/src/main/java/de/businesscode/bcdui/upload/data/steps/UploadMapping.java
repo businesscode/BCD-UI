@@ -17,28 +17,153 @@ package de.businesscode.bcdui.upload.data.steps;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import de.businesscode.bcdui.binding.BindingItem;
 import de.businesscode.bcdui.binding.Bindings;
 import de.businesscode.bcdui.binding.StandardBindingSet;
+import de.businesscode.bcdui.binding.exc.BindingException;
 import de.businesscode.bcdui.upload.data.UploadControl;
+import de.businesscode.bcdui.upload.data.UploadControl.ReturnCode;
+import de.businesscode.bcdui.upload.data.UploadException;
+import de.businesscode.bcdui.upload.data.UploadTargets;
 
 /**
- * Helpers for the column mapping of an upload, stored in bcd_dataupload_control.mapping with one bnd:C per column of the file,
- * its id is the target BindingItem, empty if the column is not written. Used by BCD_UPLOAD_HEURISTIC.
+ * Step BCD_UPLOAD_MAPPING, sets the target BindingSet and the column mapping of an existing upload as chosen by the user.
  * <p>
- * A column of the file matches a BindingItem if its header equals the BindingItem's id or caption, ignoring case, blanks and underscores.
+ * Request parameters, both optional:
+ * <ul>
+ *   <li>{@value #PARAM_TARGETBS}: the target BindingSet, exactly one. The user must be allowed to upload into it, see {@link UploadTargets}.
+ *       Without {@value #PARAM_MAPPING}, a mapping is proposed like BCD_UPLOAD_HEURISTIC does: by header, or by position for a file without header row</li>
+ *   <li>{@value #PARAM_MAPPING}: comma separated target BindingItem ids, one per column of the file in its order, empty for a column not to be written,
+ *       for example "DATA_ID,,VALUE". A BindingItem must exist in the target, must be mappable (see {@link #isMappable}) and may only be used once</li>
+ * </ul>
+ * An invalid request ends the step with ERROR and leaves target and mapping unchanged, as does an already committed upload.
+ * Key and not nullable BindingItems of the target without a column are listed in missingColumns of the step result (WARN),
+ * BCD_UPLOAD_2TARGETBS does not write the upload as long as there are any.
+ * Run BCD_UPLOAD_NORMALIZATION and BCD_UPLOAD_BIVALIDATE afterwards, the validation depends on the mapping.
+ * <p>
+ * The helpers are also used by BCD_UPLOAD_HEURISTIC and BCD_UPLOAD_2TARGETBS.
  * The mapping attribute {@value #ATTR_FILE_CAPTION} keeps the header of the column in the file, as caption is overwritten with the one of the mapped BindingItem
  */
-public class UploadMapping {
+public class UploadMapping implements IUploadStep {
+
+  public static final String STEP_ID = "BCD_UPLOAD_MAPPING";
+
+  /** Target BindingSet of the upload, the same parameter name as for a new upload, see UploadServlet */
+  public static final String PARAM_TARGETBS = "bcdUploadTargetBs";
+  /** Comma separated target BindingItem ids, one per file column, see class description */
+  public static final String PARAM_MAPPING = "bcdUploadMapping";
 
   /** Mapping attribute holding the header of the column in the file */
   public static final String ATTR_FILE_CAPTION = "fileCaption";
 
-  private UploadMapping() {
+  private final UploadControl uc;
+  private String paramTargetBs = null;
+  private String paramMapping = null;
+
+  /**
+   * Constructor
+   * @param uc
+   * @param userId
+   */
+  public UploadMapping(UploadControl uc, String userId) {
+    this.uc = uc;
+  }
+
+  @Override
+  public void setParams(Map<String, String[]> params) {
+    paramTargetBs = first(params, PARAM_TARGETBS);
+    paramMapping = first(params, PARAM_MAPPING);
+  }
+
+  private static String first(Map<String, String[]> params, String name) {
+    String[] values = params == null ? null : params.get(name);
+    return values == null || values.length == 0 ? null : values[0];
+  }
+
+  @Override
+  public void process() throws UploadException {
+
+    // The data is already in the target table, a changed mapping would not change it
+    if(uc.getCommitTs() != null) {
+      error("Upload already committed");
+      return;
+    }
+
+    // The target, either given or the current one
+    String targetBsId = paramTargetBs != null && ! paramTargetBs.trim().isEmpty() ? paramTargetBs.trim() : uc.getTargetBs();
+    if(targetBsId == null || targetBsId.isEmpty() || targetBsId.contains(UploadHeuristic.PARAM_TARGETBS_SEPARATOR)) {
+      error("Give exactly one target BindingSet in " + PARAM_TARGETBS);
+      return;
+    }
+    StandardBindingSet targetBs;
+    try {
+      if(! UploadTargets.isAllowed(targetBsId)) {
+        error("Upload into " + targetBsId + " is not allowed");
+        return;
+      }
+      targetBs = Bindings.getInstance().get(targetBsId, null);
+    } catch (BindingException ex) {
+      throw new UploadException(STEP_ID, UploadException.Reason.BINDINGSET_NOT_FOUND, ex);
+    }
+
+    // The mapping, either given or by header
+    final int colCount = uc.getImportColumnCount();
+    if(paramMapping == null) {
+      uc.setTargetBs(targetBsId);
+      mapProposal(uc, targetBs);
+    } else {
+      String[] bRefs = paramMapping.split(",", -1);
+      if(bRefs.length != colCount) {
+        error("The mapping has " + bRefs.length + " entries, the file has " + colCount + " columns");
+        return;
+      }
+      Set<String> used = new HashSet<>();
+      List<BindingItem> items = new ArrayList<>();
+      for(String bRef: bRefs) {
+        bRef = bRef.trim();
+        if(bRef.isEmpty()) {
+          items.add(null);
+          continue;
+        }
+        BindingItem bi = null;
+        try {
+          if(targetBs.hasItem(bRef))
+            bi = targetBs.get(bRef);
+        } catch (BindingException ex) {
+          // Treated as unknown below
+        }
+        if(bi == null || ! isMappable(bi)) {
+          error("'" + bRef + "' is no column of " + targetBsId + " which can be uploaded");
+          return;
+        }
+        if(! used.add(bRef)) {
+          error("'" + bRef + "' is mapped more than once");
+          return;
+        }
+        items.add(bi);
+      }
+      uc.setTargetBs(targetBsId);
+      for(int col = 0; col < colCount; col++) {
+        if(items.get(col) == null)
+          clearMapping(uc, col);
+        else
+          setMapping(uc, col, items.get(col));
+      }
+    }
+
+    List<String> missing = getMissingColumns(uc, targetBs, Collections.emptySet());
+    uc.addStepResult(STEP_ID, missing.isEmpty() ? ReturnCode.OK : ReturnCode.WARN,
+        new JsonLiteral().set("targetBs", targetBsId).set("missingColumns", String.join(", ", missing)).toJSONString());
+  }
+
+  private void error(String msg) throws UploadException {
+    uc.addStepResult(STEP_ID, ReturnCode.ERROR, new JsonLiteral().set("error", msg).toJSONString());
   }
 
   /**

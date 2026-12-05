@@ -14,7 +14,7 @@ import de.businesscode.sqlengine.SQLEngine;
 
 /**
  * Trims and NULL-ifies columns in rowcol table which are of type NUMERIC, DATE or TIMESTAMP according to mapping information.
- * It does not change values otherwise, so it can be run again.
+ * It can be run again after the mapping changed, see BCD_UPLOAD_MAPPING, it does not change values otherwise.
  * <p>
  * For Excel uploads with full precision values ({@value UploadToRowColExcel#CONFIG_EXCEL_IMPORT_WITH_DISPLAY_FORMAT} = false, the default),
  * the time part of date-times ({@value UploadToRowColExcel#DATE_TIME_FORMAT}) is cut off for DATE columns, as the import with display format does implicitly.

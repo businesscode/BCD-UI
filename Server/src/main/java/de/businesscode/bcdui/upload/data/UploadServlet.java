@@ -50,6 +50,7 @@ import de.businesscode.bcdui.upload.data.steps.UploadBindingItemValidate;
 import de.businesscode.bcdui.upload.data.steps.UploadCleanup;
 import de.businesscode.bcdui.upload.data.steps.UploadErrorDownload;
 import de.businesscode.bcdui.upload.data.steps.UploadHeuristic;
+import de.businesscode.bcdui.upload.data.steps.UploadMapping;
 import de.businesscode.bcdui.upload.data.steps.UploadNormalization;
 import de.businesscode.bcdui.upload.data.steps.UploadToRowCol;
 import de.businesscode.sqlengine.SQLEngine;
@@ -402,6 +403,7 @@ public class UploadServlet extends HttpServlet
     stepImpls.put(UploadCleanup.STEP_ID,             UploadCleanup.class);
     stepImpls.put(UploadToRowCol.STEP_ID,            UploadToRowCol.class);
     stepImpls.put(UploadHeuristic.STEP_ID,           UploadHeuristic.class);
+    stepImpls.put(UploadMapping.STEP_ID,             UploadMapping.class);
     stepImpls.put(UploadNormalization.STEP_ID,       UploadNormalization.class);
     stepImpls.put(UploadBindingItemValidate.STEP_ID, UploadBindingItemValidate.class);
     stepImpls.put(Upload2TargetBs.STEP_ID,           Upload2TargetBs.class);

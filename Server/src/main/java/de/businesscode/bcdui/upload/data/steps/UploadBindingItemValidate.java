@@ -97,12 +97,12 @@ public class UploadBindingItemValidate implements IUploadStep {
    */
   @Override
   public void process() throws UploadException, SQLException {
-    // The step can be run again, like after the mapping changed, issues of an earlier run do not apply anymore.
+    // The step can be run again after the mapping changed (BCD_UPLOAD_MAPPING), issues of an earlier run do not apply anymore.
     // Only its own messages are removed, other steps may write to bcd_dataupload_validation as well
     deleteEarlierIssues();
 
     // Validating makes only sense for a complete mapping: a decided target, at least one mapped column and all mandatory columns given,
-    // otherwise the result would be incomplete. The user completes the mapping first, the step is then run again
+    // otherwise the result would be incomplete. The user completes the mapping first (BCD_UPLOAD_MAPPING), the step is then run again
     String incomplete = getIncompleteMapping(getFilledBRefs());
     if(incomplete != null) {
       uc.addStepResult(STEP_ID, UploadControl.ReturnCode.ERROR, new JsonLiteral().set("error", incomplete).set("errorCount", 0).toJSONString());

@@ -48,7 +48,7 @@ import de.businesscode.util.jdbc.Closer;
  * we choose the BindingSet where most number of columns match and were all mandatory columns could be matched.
  * A single given BindingSet (chosen by the user) is always taken. Only columns whose header matches a BindingItem's id or caption are mapped,
  * for a file without header row the columns are mapped by position. Mandatory columns (key or not nullable) without a column are listed in missingColumns.
- * The mapping is a proposal, the client can let the user change it
+ * The mapping is a proposal, the user can change target and mapping with BCD_UPLOAD_MAPPING
  */
 public class UploadHeuristic implements IUploadStep {
 
@@ -154,7 +154,7 @@ public class UploadHeuristic implements IUploadStep {
       }
 
       // Guess the target BindingSet, a column of the file matches a BindingItem if its header equals the BindingItem's id or caption, see UploadMapping.
-      // A single given target was chosen by the user, it is always taken, even if no or not all mandatory columns match, the user can complete the mapping.
+      // A single given target was chosen by the user, it is always taken, even if no or not all mandatory columns match, the user can complete the mapping (BCD_UPLOAD_MAPPING).
       // If a list of candidates is given, the one with clearly the most matching columns is taken. A candidate missing a mandatory column is dropped.
       // If several candidates share the most matches, the target is ambiguous and none is taken, the step result lists the candidates, so the client can let the user choose
       String bestMatchId = null;
@@ -186,7 +186,7 @@ public class UploadHeuristic implements IUploadStep {
       uc.setTargetBs(bestMatchId);
 
       // Map the columns with a matching header, the others are not written. For a file without header row, by position.
-      // It is a proposal, the user can change it
+      // It is a proposal, the user can change it with BCD_UPLOAD_MAPPING
       List<String> missingColumns = new ArrayList<>();
       if(bestMatchId != null) {
         StandardBindingSet targetBs = Bindings.getInstance().get(bestMatchId, null);
