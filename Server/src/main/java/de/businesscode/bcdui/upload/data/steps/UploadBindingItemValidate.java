@@ -19,11 +19,14 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Types;
+import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Set;
 
 import de.businesscode.bcdui.binding.BindingUtils;
 import de.businesscode.bcdui.binding.Bindings;
+import de.businesscode.bcdui.binding.exc.BindingException;
 import de.businesscode.bcdui.upload.data.UploadControl;
 import de.businesscode.bcdui.upload.data.UploadException;
 import de.businesscode.sqlengine.SQLEngine;
@@ -97,6 +100,14 @@ public class UploadBindingItemValidate implements IUploadStep {
     // The step can be run again, like after the mapping changed, issues of an earlier run do not apply anymore.
     // Only its own messages are removed, other steps may write to bcd_dataupload_validation as well
     deleteEarlierIssues();
+
+    // Validating makes only sense for a complete mapping: a decided target, at least one mapped column and all mandatory columns given,
+    // otherwise the result would be incomplete. The user completes the mapping first, the step is then run again
+    String incomplete = getIncompleteMapping(getFilledBRefs());
+    if(incomplete != null) {
+      uc.addStepResult(STEP_ID, UploadControl.ReturnCode.ERROR, new JsonLiteral().set("error", incomplete).set("errorCount", 0).toJSONString());
+      return;
+    }
 
     List<Integer> keyCols = new LinkedList<>();
 
@@ -193,6 +204,38 @@ public class UploadBindingItemValidate implements IUploadStep {
     // Write back the step
     UploadControl.ReturnCode stepRc = errorCount > 0 ? UploadControl.ReturnCode.WARN : UploadControl.ReturnCode.OK;
     uc.addStepResult(STEP_ID, stepRc, new JsonLiteral().set("errorCount", errorCount).toJSONString());
+  }
+
+  /**
+   * @param filledBRefs BindingItems which get a value otherwise, see {@link #getFilledBRefs()}
+   * @return why the mapping is not complete for validation, null if it is: no decided target, no mapped column or mandatory columns without value (see UploadMapping)
+   * @throws UploadException
+   */
+  protected String getIncompleteMapping(Set<String> filledBRefs) throws UploadException {
+    String targetBsId = uc.getTargetBs();
+    if( targetBsId == null || targetBsId.isEmpty() || targetBsId.contains(UploadHeuristic.PARAM_TARGETBS_SEPARATOR) )
+      return "No target decided";
+    boolean anyMapped = false;
+    for(int col = 0; col < colCount && ! anyMapped; col++)
+      anyMapped = ! uc.getMappingBindingItemAttribute(col, "id").isEmpty();
+    if( ! anyMapped )
+      return "No column mapped";
+    try {
+      List<String> missing = UploadMapping.getMissingColumns(uc, Bindings.getInstance().get(targetBsId, null), filledBRefs);
+      return missing.isEmpty() ? null : "Mandatory columns not mapped: " + String.join(", ", missing);
+    } catch (BindingException ex) {
+      throw new UploadException(STEP_ID, UploadException.Reason.BINDINGSET_NOT_FOUND, ex);
+    }
+  }
+
+  /**
+   * BindingItems of the target which get their value not from the file, so they do not count as missing, see {@link #getIncompleteMapping}.
+   * A project filling a mandatory BindingItem in Upload2TargetBs.extend() needs to return it here, otherwise the mapping is considered incomplete and the step ends with ERROR without validating
+   * @return bRefs, none by default
+   * @throws UploadException
+   */
+  protected Set<String> getFilledBRefs() throws UploadException {
+    return new HashSet<>();
   }
 
   /**

@@ -18,8 +18,12 @@ package de.businesscode.bcdui.upload.data.steps;
 import java.io.IOException;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.apache.commons.dbutils.QueryRunner;
 
@@ -62,6 +66,9 @@ public class Upload2TargetBs implements IUploadStep {
   public static boolean isReservedBindingItem(String bindingItemId) {
     return BI_UPLOAD_ID.equals(bindingItemId) || BI_ROW_NUMBER.equals(bindingItemId);
   }
+
+  // BindingItems in the insList of extend(), like $target.myBi-
+  private static final Pattern EXTENDED_BREF = Pattern.compile("\\$target\\.(\\w+)-");
 
   private final String uploadId;
   private final String userId;
@@ -121,6 +128,12 @@ public class Upload2TargetBs implements IUploadStep {
     // Checked again here right before writing, as custom steps may have changed the target
     UploadTargets.assureAllowed(uc.getTargetBs(), this.stepId);
 
+    // Stop, if no column of the file is mapped, see UploadMapping
+    if(! hasMappedColumn()) {
+      uc.addStepResult(this.stepId, ReturnCode.ERROR, new JsonLiteral().set("error", "No column of the file is mapped").toJSONString());
+      return;
+    }
+
     // Create insert into statement for target BindingSet
     StringBuilder insSqlBuff = new StringBuilder();
     StringBuilder insListBuff = new StringBuilder();
@@ -145,8 +158,9 @@ public class Upload2TargetBs implements IUploadStep {
     }
 
     // Origin of the row, if the target BindingSet wants it
+    StandardBindingSet targetBs;
     try {
-      StandardBindingSet targetBs = Bindings.getInstance().get(uc.getTargetBs(), null);
+      targetBs = Bindings.getInstance().get(uc.getTargetBs(), null);
       // No CAST, rowcol columns are already typed (VARCHAR resp. INTEGER), the database converts implicitly
       if (targetBs.hasItem(BI_UPLOAD_ID)) {
         insListBuff.append(sep).append("$target.").append(BI_UPLOAD_ID).append("-");
@@ -163,7 +177,20 @@ public class Upload2TargetBs implements IUploadStep {
     }
 
     List<Object> params = new LinkedList<>();
+    final int insListLengthBeforeExtend = insListBuff.length();
     extend(insListBuff, fromListBuff, params);
+
+    // Stop, if key or not nullable columns get no value, see UploadMapping. BindingItems added by extend() count as given
+    Set<String> filledBRefs = new HashSet<>();
+    Matcher extendedBRefs = EXTENDED_BREF.matcher(insListBuff.substring(insListLengthBeforeExtend));
+    while( extendedBRefs.find() )
+      filledBRefs.add(extendedBRefs.group(1));
+    List<String> missingColumns = UploadMapping.getMissingColumns(uc, targetBs, filledBRefs);
+    if( ! missingColumns.isEmpty() ) {
+      uc.addStepResult(this.stepId, ReturnCode.ERROR, new JsonLiteral().set("error", "Mandatory columns are not mapped")
+          .set("missingColumns", String.join(", ", missingColumns)).toJSONString());
+      return;
+    }
 
     insSqlBuff.append("  INSERT INTO $target.plainTableName ( ").append(insListBuff.toString()).append(" ) ");
     insSqlBuff.append("  SELECT ").append(fromListBuff).append(" FROM $rowCol ");
@@ -187,6 +214,18 @@ public class Upload2TargetBs implements IUploadStep {
   }
 
   /**
+   * @return true if at least one column of the file is mapped to a BindingItem of the target
+   */
+  protected boolean hasMappedColumn() {
+    for(int b = 0; b < uc.getImportColumnCount(); b++ ) {
+      String targetBi = uc.getMappingBindingItemAttribute(b, "id");
+      if(targetBi != null && ! targetBi.isEmpty() && ! isReservedBindingItem(targetBi))
+        return true;
+    }
+    return false;
+  }
+
+  /**
    * determines target type to cast on database for given bindingitem
    *
    * @param bindingItemIndex - the binding item index to determine the typename for
@@ -199,6 +238,8 @@ public class Upload2TargetBs implements IUploadStep {
   /**
    * override this method to extend the INSERT / FROM lists, i.e. to inject custom data when writing to target table,
    * the list is VTL syntax, scoped bindingsets: $target = target, $rowCol = bcd_dataupload_rowcol, $val = bcd_dataupload_validation
+   * BindingItems added here (as $target.myBi-) count as given for the key and not nullable columns, see UploadMapping.
+   * Add them in UploadBindingItemValidate.getFilledBRefs() as well, otherwise BCD_UPLOAD_BIVALIDATE considers the mapping incomplete
    *
    * @param insList - must not contain aliases
    * @param fromList - may contain params placeholders
