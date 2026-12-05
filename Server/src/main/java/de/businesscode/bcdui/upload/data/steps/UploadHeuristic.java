@@ -21,6 +21,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedList;
 import java.util.List;
 
@@ -43,8 +44,11 @@ import de.businesscode.util.jdbc.Closer;
  * 2. What data types do the columns have
  * 3. Which columns are dimensions and which metrics
  * 4. In what format are numbers given
- * 5. How would the data match against allowed BindingSets or a given BindingSet, 
- * we choose the BindingSet where most number of columns match and were all mandatory columns could be matched
+ * 5. How would the data match against allowed BindingSets or a given BindingSet,
+ * we choose the BindingSet where most number of columns match and were all mandatory columns could be matched.
+ * A single given BindingSet (chosen by the user) is always taken. Only columns whose header matches a BindingItem's id or caption are mapped,
+ * for a file without header row the columns are mapped by position. Mandatory columns (key or not nullable) without a column are listed in missingColumns.
+ * The mapping is a proposal, the client can let the user change it
  */
 public class UploadHeuristic implements IUploadStep {
 
@@ -103,10 +107,11 @@ public class UploadHeuristic implements IUploadStep {
         if( ! NumberUtils.isNumber(lastCellFirstRow) ) {
           hasHeaderRow = true;
 
-          // Set the columns header caption in mapping, unless its already given
+          // Set the columns header caption in mapping, it is kept as fileCaption, as caption becomes the one of the mapped BindingItem, see UploadMapping
           for(int bi = 0; bi < importColumnCount; bi++) {
-            if( uc.getMappingBindingItemAttribute(bi, "caption") != null )
-              uc.setMappingBindingItemAttribute(bi, "caption", frRs.getString(frSqlEngine.getIndex("col_"+(bi+1))));
+            String header = frRs.getString(frSqlEngine.getIndex("col_"+(bi+1)));
+            uc.setMappingBindingItemAttribute(bi, "caption", header == null ? "" : header);
+            uc.setMappingBindingItemAttribute(bi, UploadMapping.ATTR_FILE_CAPTION, header == null ? "" : header);
           }
         }
       }
@@ -148,42 +153,23 @@ public class UploadHeuristic implements IUploadStep {
         }
       }
 
-      // Try to map to a target BindingSet. If a list of candidates is given, the one with clearly the most matching columns is taken.
-      // A candidate missing a mandatory column (key or not nullable) is dropped. If several candidates share the most matches,
-      // the target is ambiguous and none is taken, the step result lists the candidates, so the client can let the user choose
+      // Guess the target BindingSet, a column of the file matches a BindingItem if its header equals the BindingItem's id or caption, see UploadMapping.
+      // A single given target was chosen by the user, it is always taken, even if no or not all mandatory columns match, the user can complete the mapping.
+      // If a list of candidates is given, the one with clearly the most matching columns is taken. A candidate missing a mandatory column is dropped.
+      // If several candidates share the most matches, the target is ambiguous and none is taken, the step result lists the candidates, so the client can let the user choose
       String bestMatchId = null;
       int bestMatchCnt = 0;
       boolean ambiguous = false;
       StringBuilder candidates = new StringBuilder();
       for(String targetBsId: allowedTargetBs) {
-        int matches = 0;
-        boolean mandatoryMissing = false;
         StandardBindingSet targetBs = Bindings.getInstance().get(targetBsId, null);
-
-        // Try matching column by column. If we fail to match a not-null column, we drop the BindingSet
-        for(BindingItem bi: targetBs.getBindingItems()) {
-          // Reserved BindingItems are filled by BCD_UPLOAD_2TARGETBS
-          if(Upload2TargetBs.isReservedBindingItem(bi.getId()))
-            continue;
-          boolean biFound = false;
-          for(int b = 0; b < importColumnCount; b++) {
-            String normId = bi.getId().toLowerCase().replace("_","");
-            String normCaption = bi.getAttribute(Bindings.captionAttribute, "").toLowerCase().replace("_","").replace(" ","");
-            String normImportCaption = uc.getMappingBindingItemAttribute(b, "caption").toLowerCase().replace("_","").replace(" ","");
-            if(normId.equals(normImportCaption) || normCaption.equals(normImportCaption)) {
-              biFound = true;
-              break; // Next BindingItem
-            }
-          }
-          // No match for current mandatory BindingItem, the BindingSet is dropped
-          if(biFound)
-            matches++;
-          else if(bi.isKey() || bi.getJDBCNullable() != null && bi.getJDBCNullable() != 1) {
-            mandatoryMissing = true;
-            break; // Next BindingSet
-          }
+        int matches = UploadMapping.countHeaderMatches(uc, targetBs);
+        if(allowedTargetBs.size() == 1) {
+          bestMatchId = targetBsId;
+          bestMatchCnt = matches;
+          continue;
         }
-        if(mandatoryMissing || matches == 0)
+        if(matches == 0 || UploadMapping.hasMandatoryWithoutHeader(uc, targetBs))
           continue;
         candidates.append(candidates.length() > 0 ? "," : "").append(targetBsId).append(":").append(matches);
         // For this BindingSet we found more matching BindingItems than before and also all mandatory fields could be matched -> best assumption so far
@@ -199,61 +185,23 @@ public class UploadHeuristic implements IUploadStep {
         bestMatchId = null;
       uc.setTargetBs(bestMatchId);
 
-      // Take over the knowledge about the columns from identified targetBs
-      if(uc.getTargetBs() != null && uc.getTargetBs().split(" ").length == 1) {
-        StandardBindingSet targetBs = Bindings.getInstance().get(uc.getTargetBs(), null);
-        int foundMappings = 0;
-        for(int b = 0; b < importColumnCount; b++) {
-          for(BindingItem bi: targetBs.getBindingItems()) {
-            String id = bi.getId();
-            if(Upload2TargetBs.isReservedBindingItem(id))
-              continue;
-            String normId = id.toLowerCase().replace("_","");
-            String normCaption = bi.getAttribute(Bindings.captionAttribute, "").toLowerCase().replace("_","").replace(" ","");
-            String normImportCaption = uc.getMappingBindingItemAttribute(b, "caption").toLowerCase().replace("_","").replace(" ","");
-            if(normId.equals(normImportCaption) || (! normCaption.isEmpty() && normCaption.equals(normImportCaption))) {
-              uc.setMappingBindingItemAttribute(b, "id", id);
-              uc.setMappingBindingItemAttribute(b, Bindings.captionAttribute, bi.getAttribute(Bindings.captionAttribute, ""));
-              uc.setMappingBindingItemAttribute(b, Bindings.jdbcDataTypeNameAttribute, bi.getJDBCDataTypeName());
-              uc.setMappingBindingItemAttribute(b, Bindings.keyAttributeName, bi.isKey() ? "1" : "0");
-              uc.setMappingBindingItemAttribute(b, Bindings.jdbcNullableAttribute, bi.getJDBCNullable().toString());
-              uc.setMappingBindingItemAttribute(b, Bindings.jdbcColumnDisplaySizeAttribute, bi.getJDBCColumnDisplaySize().toString());
-              foundMappings++;
-            }
-          }
-        }
-        // no mappings found? Simply take over columns 1 ... n
-        if (foundMappings == 0) {
-          List<BindingItem> mappableItems = new ArrayList<>();
-          for(BindingItem bi: targetBs.getBindingItems()) {
-            if(! Upload2TargetBs.isReservedBindingItem(bi.getId()))
-              mappableItems.add(bi);
-          }
-          if (importColumnCount <= mappableItems.size() ) {
-            int b = 0;
-            for(BindingItem bi: mappableItems) {
-              if (b < importColumnCount) {
-                String id = bi.getId();
-                uc.setMappingBindingItemAttribute(b, "id", id);
-                uc.setMappingBindingItemAttribute(b, Bindings.captionAttribute, bi.getAttribute(Bindings.captionAttribute, ""));
-                uc.setMappingBindingItemAttribute(b, Bindings.jdbcDataTypeNameAttribute, bi.getJDBCDataTypeName());
-                uc.setMappingBindingItemAttribute(b, Bindings.keyAttributeName, bi.isKey() ? "1" : "0");
-                uc.setMappingBindingItemAttribute(b, Bindings.jdbcNullableAttribute, bi.getJDBCNullable().toString());
-                uc.setMappingBindingItemAttribute(b, Bindings.jdbcColumnDisplaySizeAttribute, bi.getJDBCColumnDisplaySize().toString());
-              }
-              b++;
-            }
-          }
-          else {
-            throw new UploadException(STEP_ID, UploadException.Reason.MAPPING_FAILED); 
-          }
-        }
+      // Map the columns with a matching header, the others are not written. For a file without header row, by position.
+      // It is a proposal, the user can change it
+      List<String> missingColumns = new ArrayList<>();
+      if(bestMatchId != null) {
+        StandardBindingSet targetBs = Bindings.getInstance().get(bestMatchId, null);
+        bestMatchCnt = UploadMapping.mapProposal(uc, targetBs);
+        missingColumns = UploadMapping.getMissingColumns(uc, targetBs, Collections.emptySet());
       }
 
       // Response
-      // An ambiguous target is a warning, the client should let the user choose one of the candidates and upload again with it
-      uc.addStepResult(STEP_ID, ambiguous ? ReturnCode.WARN : ReturnCode.OK, new JsonLiteral().set("targetBs", bestMatchId).set("columnCount", bestMatchCnt)
-          .set("ambiguous", ambiguous ? "true" : "false").set("candidates", candidates.toString()).toJSONString());
+      // No target (none of several candidates matches) is an error, which also stops the following steps of the request, the user needs to choose one.
+      // An ambiguous target, no matching column or missing mandatory columns (listed in missingColumns) are a warning, the user can choose or complete the mapping
+      ReturnCode rc = ambiguous || bestMatchId != null && (bestMatchCnt == 0 || ! missingColumns.isEmpty()) ? ReturnCode.WARN
+                    : bestMatchId == null ? ReturnCode.ERROR : ReturnCode.OK;
+      uc.addStepResult(STEP_ID, rc, new JsonLiteral().set("targetBs", bestMatchId).set("columnCount", bestMatchCnt)
+          .set("ambiguous", ambiguous ? "true" : "false").set("candidates", candidates.toString())
+          .set("missingColumns", String.join(", ", missingColumns)).toJSONString());
     } catch(BindingException ex) {
       throw new UploadException(STEP_ID, UploadException.Reason.BINDINGSET_NOT_FOUND, ex);
     } finally {
