@@ -50,11 +50,14 @@ ___
       `<SubjectSettings><Security><Operation name="upload" permission="…"/></Security></SubjectSettings>`, data is only uploaded into these and only with the permission they defined
     - New request parameter `bcdUploadDownload=<uploadId>` of `UploadServlet` returns the original file of an upload as attachment with its original name, limited to users with access to the upload
     - New request parameter `bcdUploadComment` of `UploadServlet` sets the user comment of an upload (`bcd_dataupload_control.USER_COMMENT`), only with the initial upload of the file
-    - New `bcd_dataupload_control.COMMIT_TS` is set when the data was transferred to the target table (`BCD_UPLOAD_2TARGETBS`, custom steps call `UploadControl.setCommitTs()`).
+    - New `bcd_dataupload_control.COMMIT_TS` is set when the data was transferred to the target table, custom transfer steps call `UploadControl.setCommitTs()`
     - Step `BCD_UPLOAD_CLEANUP` can keep committed bcd_dataupload_control entries according to `bcdui/upload/cleanupCommittedDays` (default 8, negative = forever)
-    - `BCD_UPLOAD_2TARGETBS` fills the target BindingItems `bcd_uploadId` and `bcd_rowNumber` (row in the source file) if the target BindingSet has them
+    - The upload fills the target BindingItems `bcd_upload_id` and `bcd_upload_rowNumber` (row in the source file) if the target BindingSet has them
     - Keeps track now of Excel formula cells, per row in staging (`bcd_dataupload_rowcol.FORMULA_COLS`) and their counted number in control (`bcd_dataupload_control.FORMULA_CELLS`)
-    - `BCD_UPLOAD_TO_ROWCOL` skips rows without any value (gaps, formatted but empty rows below the data), but `ROW_NUMBER` still matches the row in the file and can have gaps
+    - `BCD_UPLOAD_TO_ROWCOL` skips empty rows, `ROW_NUMBER` still matches the row in the file
+    - New step `BCD_UPLOAD_MAPPING` lets the user choose target and column mapping of an upload, `BCD_UPLOAD_HEURISTIC` proposes them
+    - Uploaded values are checked against the SubjectFilters of the target like for WrsServlet, rows with values the user may not write are not written.
+      Values of the target's write callbacks like `WrsModificationCallback` are written, projects add their own in `UploadServerValues.addValues()`
 
 .Incompatibilities:
 * In web.xml, add new env entries `bcdui/bnd/wrsAttributes` and `bcdui/bnd/wrsMetaAttribute`, see `Server/configFiles/WebContent/WEB-INF/web.xml` for backward compatible defaults
@@ -73,18 +76,19 @@ ___
 * ChartEchart: Per default charts now produce less empty space left and right
 * custom columnfilter valueCaptionProvider providers need to resolve with an object (before it resolved with values): {values, limitReached} where values is as before, limitReached is a boolean indicating if not all single values are available (default limit 900).
 * Data upload
-    - Upload targets need the mentioned security operation `upload`
-    - An upload (further steps, error download, delete, download of the file, its rows via WrsServlet) is only accessible to the user who uploaded it
-      or with permission `bcdUploadTarget:<target BindingSet>` or `bcdUploadTarget:*`, otherwise HTTP 404 as if it did not exist.
-    - Required SubjectFilterTypes `bcdUploadOwner` and `bcdUploadTarget` in subjectSettings.xml
-    - Changed `bcd_dataupload_*` BindingSets with new required columns `bcd_dataupload_control.COMMIT_TS`, `.FORMULA_CELLS`
+    - Upload target BindingSets need the security operation `upload` (see above), users need the permission given there, an empty permission allows any logged-in user
+    - An upload is only accessible to the user who uploaded it. Users working on uploads of others, like reviewers or admins,
+      need permission `bcdUploadTarget:<target BindingSet>` or `bcdUploadTarget:*`
+    - New required SubjectFilterTypes `bcdUploadOwner` and `bcdUploadTarget` in subjectSettings.xml
+    - Changed `bcd_dataupload_*` BindingSets with SubjectSettings and new required database columns `bcd_dataupload_control.COMMIT_TS`, `.FORMULA_CELLS`
     - Upload id: new uploads get a random UUID (36 characters) as `uploadId` instead of a number
     - Step results of `BCD_UPLOAD_TO_ROWCOL` and `BCD_UPLOAD_BIVALIDATE` are now named like the steps (were `BCD_UPLOAD_TOROWCOL` and `BCD_UPLOAD_BINDINGITEMVALIDATE`),
       clients reading them from the step response or `bcd_dataupload_controlstep` need to use the new names
     - Excel (`BCD_UPLOAD_TO_ROWCOL`): numeric values were imported in their display format (e.g. "77,653" for 77652.895 with format `#,##0`).
       Now per default the full precision is imported, without thousands separator; percent cells deliver the factor (0.5 instead of 50%).
-      The time part of date-times is now preserved for target BindingItens of type timestamp
+      The time part of date-times is now preserved for target BindingItems of type timestamp.
       To get the old behaviour back, set `bcdui/upload/excelImportWithDisplayFormat` to true
+    - `Upload2TargetBs.extend()` was removed, derive from `UploadServerValues`, add the values in `addValues()` and register the class as step `BCD_UPLOAD_SERVERVALUES`
 ---.
 
 ___
