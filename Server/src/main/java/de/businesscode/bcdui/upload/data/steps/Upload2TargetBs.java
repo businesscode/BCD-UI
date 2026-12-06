@@ -44,6 +44,10 @@ import de.businesscode.sqlengine.SQLEngine;
  * <p>
  * Besides the mapped columns of the file, the values the server writes are written, like the origin of the row, values of the target's write callbacks
  * or the only allowed value of a BindingItem limited by SubjectFilters, see {@link UploadServerValues}. A project adds its own values there.
+ * <p>
+ * Right before writing, the values of the file are checked against the SubjectFilters, rows with values the user may not write are skipped,
+ * see {@link UploadSubjectFilterCheck}. Values from the server are trusted. Empty cells of columns limited by SubjectFilters are written with the only allowed value.
+ * Custom steps overriding {@link #process()} should run that check as well.
  */
 public class Upload2TargetBs implements IUploadStep {
   public static String STEP_ID = "BCD_UPLOAD_2TARGETBS";
@@ -139,6 +143,13 @@ public class Upload2TargetBs implements IUploadStep {
       return;
     }
 
+    // The values of the file are checked against the SubjectFilters, unconditionally right before writing,
+    // as the client decides which steps are run and the target or mapping may have changed since BCD_UPLOAD_BIVALIDATE.
+    // Values from the server are trusted. Rows with values the user may not write get an error in bcd_dataupload_validation and are skipped by the INSERT below
+    final int notAllowedRows = new UploadSubjectFilterCheck(uc, con).run(serverValues.keySet(), this::getDowncastType, this.stepId);
+    // Empty cells of mapped columns limited by SubjectFilters get the only allowed value, as for WrsServlet. It needs no trust, the check above accepts it as well
+    Map<String, String> autoFillValues = UploadServerValues.getAutoFillValues(targetBs);
+
     // Create insert into statement for target BindingSet
     StringBuilder insSqlBuff = new StringBuilder();
     StringBuilder insListBuff = new StringBuilder();
@@ -159,7 +170,12 @@ public class Upload2TargetBs implements IUploadStep {
         fromListBuff.append(sep);
         // The value as checked by BCD_UPLOAD_BIVALIDATE, like a DATE without the time part of an Excel date-time
         String fileValue = "CAST( " + UploadNormalization.valueExpression(uc, "$rowCol.col_" + (b+1), getDowncastType(b)) + " AS " + getDowncastType(b) + " )";
-        fromListBuff.append(fileValue);
+        if( autoFillValues.containsKey(targetBi) ) {
+          fromListBuff.append("COALESCE( ").append(fileValue).append(", CAST( ? AS ").append(getDowncastType(b)).append(" ) )");
+          params.add(autoFillValues.get(targetBi));
+        }
+        else
+          fromListBuff.append(fileValue);
         sep = ", ";
       }
     }
@@ -200,7 +216,7 @@ public class Upload2TargetBs implements IUploadStep {
     // Write back the step
     int rowCount = uc.getImportRowCount();
     ReturnCode rc = rowCount == 0 || inserted < rowCount ? ReturnCode.INFO : ReturnCode.OK;
-    uc.addStepResult(this.stepId, rc, new JsonLiteral().set("insertedRows", inserted).set("rowCount", rowCount).toJSONString());
+    uc.addStepResult(this.stepId, rc, new JsonLiteral().set("insertedRows", inserted).set("rowCount", rowCount).set("notAllowedRows", notAllowedRows).toJSONString());
   }
 
   /**

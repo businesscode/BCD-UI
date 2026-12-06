@@ -124,6 +124,9 @@ public class UploadBindingItemValidate implements IUploadStep {
       return;
     }
 
+    // Empty cells of columns limited by SubjectFilters are written with the only allowed value by BCD_UPLOAD_2TARGETBS, so they are not reported as empty
+    Set<String> autoFillBRefs = UploadServerValues.getAutoFillValues(targetBs).keySet();
+
     List<Integer> keyCols = new LinkedList<>();
 
     for(int colNum = 1; colNum <= colCount; colNum++) {
@@ -173,11 +176,11 @@ public class UploadBindingItemValidate implements IUploadStep {
         // No check possible
       }
 
-      // Not null
+      // Not null, unless an empty value gets the only value allowed by the SubjectFilters when written
       String nullableString = uc.getMappingBindingItemAttribute(colNum - 1, Bindings.jdbcNullableAttribute);
       try {
         boolean nullable = Integer.parseInt(nullableString) > 0;
-        if(!nullable)
+        if(!nullable && ! autoFillBRefs.contains(uc.getMappingBindingItemAttribute(colNum - 1, "id")))
           errorCount += applyCheck(colNum, Check.NOT_NULL, 1);
       } catch (Exception e) {
         // No check possible
@@ -219,6 +222,11 @@ public class UploadBindingItemValidate implements IUploadStep {
         errorCount += testPs.executeUpdate();
       }
     }
+
+    // Values not allowed by the SubjectFilters of the target, run after the checks above as it skips rows with errors, values from the server are trusted.
+    // Upload2TargetBs checks again right before writing, here it is for showing the issues right away
+    errorCount += new UploadSubjectFilterCheck(uc, con).run(serverBRefs,
+        b -> uc.getMappingBindingItemAttribute(b, Bindings.jdbcDataTypeNameAttribute), STEP_ID);
 
     // Write back the step
     UploadControl.ReturnCode stepRc = errorCount > 0 ? UploadControl.ReturnCode.WARN : UploadControl.ReturnCode.OK;
