@@ -36,7 +36,7 @@ import de.businesscode.util.jdbc.Closer;
  *       are removed after {@value #NUMBER_OF_DAYS} days</li>
  *   <li>Committed uploads are removed after the number of days given by the configuration parameter {@value #CONFIG_CLEANUP_COMMITTED_DAYS}
  *       (context.xml, web.xml or bcd_db_properties scope 'server'), default {@value #NUMBER_OF_DAYS}, a negative value keeps them forever.
- *       Keep them if the target table refers to them via bcd_uploadId, to be able to trace values back to the file</li>
+ *       Keep them if the target table refers to them via bcd_upload_id, to be able to trace values back to the file</li>
  * </ul>
  */
 public class UploadCleanup implements IUploadStep {

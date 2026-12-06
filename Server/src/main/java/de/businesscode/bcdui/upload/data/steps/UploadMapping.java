@@ -17,7 +17,6 @@ package de.businesscode.bcdui.upload.data.steps;
 
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -40,11 +39,12 @@ import de.businesscode.bcdui.upload.data.UploadTargets;
  *   <li>{@value #PARAM_TARGETBS}: the target BindingSet, exactly one. The user must be allowed to upload into it, see {@link UploadTargets}.
  *       Without {@value #PARAM_MAPPING}, a mapping is proposed like BCD_UPLOAD_HEURISTIC does: by header, or by position for a file without header row</li>
  *   <li>{@value #PARAM_MAPPING}: comma separated target BindingItem ids, one per column of the file in its order, empty for a column not to be written,
- *       for example "DATA_ID,,VALUE". A BindingItem must exist in the target, must be mappable (see {@link #isMappable}) and may only be used once</li>
+ *       for example "DATA_ID,,VALUE". A BindingItem must exist in the target, must be mappable (see {@link #isMappable}),
+ *       must not be one the server always writes (see {@link UploadServerValues}) and may only be used once</li>
  * </ul>
  * An invalid request ends the step with ERROR and leaves target and mapping unchanged, as does an already committed upload.
- * Key and not nullable BindingItems of the target without a column are listed in missingColumns of the step result (WARN),
- * BCD_UPLOAD_2TARGETBS does not write the upload as long as there are any.
+ * Key and not nullable BindingItems of the target without a column and without a server value are listed in missingColumns of the step result (WARN),
+ * BCD_UPLOAD_2TARGETBS does not write the upload as long as there are any. BindingItems the server fills if not mapped are listed in serverSetColumns.
  * Run BCD_UPLOAD_NORMALIZATION and BCD_UPLOAD_BIVALIDATE afterwards, the validation depends on the mapping.
  * <p>
  * The helpers are also used by BCD_UPLOAD_HEURISTIC and BCD_UPLOAD_2TARGETBS.
@@ -63,6 +63,7 @@ public class UploadMapping implements IUploadStep {
   public static final String ATTR_FILE_CAPTION = "fileCaption";
 
   private final UploadControl uc;
+  private final String userId;
   private String paramTargetBs = null;
   private String paramMapping = null;
 
@@ -73,6 +74,7 @@ public class UploadMapping implements IUploadStep {
    */
   public UploadMapping(UploadControl uc, String userId) {
     this.uc = uc;
+    this.userId = userId;
   }
 
   @Override
@@ -112,11 +114,24 @@ public class UploadMapping implements IUploadStep {
       throw new UploadException(STEP_ID, UploadException.Reason.BINDINGSET_NOT_FOUND, ex);
     }
 
+    // BindingItems the server always writes, they cannot take a column of the file, see UploadServerValues
+    UploadServerValues serverValues = UploadServerValues.forUpload(uc, userId);
+    Set<String> serverOnly;
+    Set<String> fillable;
+    try {
+      serverOnly = serverValues.getServerOnlyBRefs(targetBs);
+      fillable = serverValues.getFillableBRefs(targetBs);
+    } catch (UnsupportedOperationException ex) {
+      // A write callback of the target declares BindingItems it sets but cannot provide their values for an upload
+      error(ex.getMessage());
+      return;
+    }
+
     // The mapping, either given or by header
     final int colCount = uc.getImportColumnCount();
     if(paramMapping == null) {
       uc.setTargetBs(targetBsId);
-      mapProposal(uc, targetBs);
+      mapProposal(uc, targetBs, serverOnly);
     } else {
       String[] bRefs = paramMapping.split(",", -1);
       if(bRefs.length != colCount) {
@@ -138,7 +153,7 @@ public class UploadMapping implements IUploadStep {
         } catch (BindingException ex) {
           // Treated as unknown below
         }
-        if(bi == null || ! isMappable(bi)) {
+        if(bi == null || ! isMappable(bi) || serverOnly.contains(bRef)) {
           error("'" + bRef + "' is no column of " + targetBsId + " which can be uploaded");
           return;
         }
@@ -157,9 +172,12 @@ public class UploadMapping implements IUploadStep {
       }
     }
 
-    List<String> missing = getMissingColumns(uc, targetBs, Collections.emptySet());
+    // Columns the server fills if not mapped do not need a column of the file, they are listed for the client in serverSetColumns
+    Set<String> serverSet = fillable;
+    List<String> missing = getMissingColumns(uc, targetBs, serverSet);
     uc.addStepResult(STEP_ID, missing.isEmpty() ? ReturnCode.OK : ReturnCode.WARN,
-        new JsonLiteral().set("targetBs", targetBsId).set("missingColumns", String.join(", ", missing)).toJSONString());
+        new JsonLiteral().set("targetBs", targetBsId).set("missingColumns", String.join(", ", missing))
+          .set("serverSetColumns", String.join(",", serverSet)).toJSONString());
   }
 
   private void error(String msg) throws UploadException {
@@ -168,10 +186,25 @@ public class UploadMapping implements IUploadStep {
 
   /**
    * @param bi
-   * @return true if the BindingItem can receive a column of the file: not filled by the upload itself (bcd_uploadId, bcd_rowNumber) and not read-only
+   * @return true if the BindingItem can receive a column of the file: not filled by the upload itself (bcd_upload_*, see UploadServerValues) and not read-only.
+   *   BindingItems the server always writes are excluded in addition by the methods taking serverOnly
    */
   public static boolean isMappable(BindingItem bi) {
-    return bi != null && ! Upload2TargetBs.isReservedBindingItem(bi.getId()) && ! bi.isReadOnly();
+    return bi != null && ! UploadServerValues.isUploadBindingItem(bi.getId()) && ! bi.isReadOnly();
+  }
+
+  /**
+   * @param uc
+   * @return BindingItems mapped from the file
+   */
+  public static Set<String> getMappedBRefs(UploadControl uc) {
+    Set<String> mapped = new HashSet<>();
+    for(int col = 0; col < uc.getImportColumnCount(); col++) {
+      String bRef = uc.getMappingBindingItemAttribute(col, "id");
+      if(! bRef.isEmpty())
+        mapped.add(bRef);
+    }
+    return mapped;
   }
 
   /**
@@ -213,12 +246,13 @@ public class UploadMapping implements IUploadStep {
   /**
    * @param uc
    * @param targetBs
+   * @param serverOnly BindingItems the server always writes, they are not mapped
    * @return number of columns of the file whose header matches a mappable BindingItem of the target
    */
-  public static int countHeaderMatches(UploadControl uc, StandardBindingSet targetBs) {
+  public static int countHeaderMatches(UploadControl uc, StandardBindingSet targetBs, Set<String> serverOnly) {
     int matches = 0;
     for(BindingItem bi: targetBs.getBindingItems()) {
-      if(! isMappable(bi))
+      if(! isMappable(bi) || serverOnly.contains(bi.getId()))
         continue;
       for(int col = 0; col < uc.getImportColumnCount(); col++) {
         if(headerMatches(bi, getFileCaption(uc, col))) {
@@ -233,11 +267,12 @@ public class UploadMapping implements IUploadStep {
   /**
    * @param uc
    * @param targetBs
-   * @return true if a mandatory mappable BindingItem of the target has no column of the file with a matching header
+   * @param filledBRefs BindingItems which get their value otherwise, like from the server
+   * @return true if a mandatory mappable BindingItem of the target, which is not in filledBRefs, has no column of the file with a matching header
    */
-  public static boolean hasMandatoryWithoutHeader(UploadControl uc, StandardBindingSet targetBs) {
+  public static boolean hasMandatoryWithoutHeader(UploadControl uc, StandardBindingSet targetBs, Collection<String> filledBRefs) {
     for(BindingItem bi: targetBs.getBindingItems()) {
-      if(! isMappable(bi) || ! isMandatory(bi))
+      if(! isMappable(bi) || ! isMandatory(bi) || filledBRefs.contains(bi.getId()))
         continue;
       boolean found = false;
       for(int col = 0; col < uc.getImportColumnCount() && ! found; col++)
@@ -252,10 +287,11 @@ public class UploadMapping implements IUploadStep {
    * Proposes a mapping for the target: by header, or for a file without header row, by position
    * @param uc
    * @param targetBs
+   * @param serverOnly BindingItems the server always writes, they are not mapped
    * @return number of mapped columns
    */
-  public static int mapProposal(UploadControl uc, StandardBindingSet targetBs) {
-    return uc.hasHeaderRow() != null && ! uc.hasHeaderRow() ? mapByPosition(uc, targetBs) : mapByHeader(uc, targetBs);
+  public static int mapProposal(UploadControl uc, StandardBindingSet targetBs, Set<String> serverOnly) {
+    return uc.hasHeaderRow() != null && ! uc.hasHeaderRow() ? mapByPosition(uc, targetBs, serverOnly) : mapByHeader(uc, targetBs, serverOnly);
   }
 
   /**
@@ -263,12 +299,13 @@ public class UploadMapping implements IUploadStep {
    * If the file has more columns than the target, the remaining ones are not written
    * @param uc
    * @param targetBs
+   * @param serverOnly BindingItems the server always writes, they are not mapped
    * @return number of mapped columns
    */
-  public static int mapByPosition(UploadControl uc, StandardBindingSet targetBs) {
+  public static int mapByPosition(UploadControl uc, StandardBindingSet targetBs, Set<String> serverOnly) {
     List<BindingItem> mappable = new ArrayList<>();
     for(BindingItem bi: targetBs.getBindingItems()) {
-      if(isMappable(bi))
+      if(isMappable(bi) && ! serverOnly.contains(bi.getId()))
         mappable.add(bi);
     }
     int mapped = 0;
@@ -287,15 +324,16 @@ public class UploadMapping implements IUploadStep {
    * A BindingItem is only mapped once, to the first matching column
    * @param uc
    * @param targetBs
+   * @param serverOnly BindingItems the server always writes, they are not mapped
    * @return number of mapped columns
    */
-  public static int mapByHeader(UploadControl uc, StandardBindingSet targetBs) {
+  public static int mapByHeader(UploadControl uc, StandardBindingSet targetBs, Set<String> serverOnly) {
     int mapped = 0;
     Set<String> used = new HashSet<>();
     for(int col = 0; col < uc.getImportColumnCount(); col++) {
       clearMapping(uc, col);
       for(BindingItem bi: targetBs.getBindingItems()) {
-        if(isMappable(bi) && ! used.contains(bi.getId()) && headerMatches(bi, getFileCaption(uc, col))) {
+        if(isMappable(bi) && ! serverOnly.contains(bi.getId()) && ! used.contains(bi.getId()) && headerMatches(bi, getFileCaption(uc, col))) {
           setMapping(uc, col, bi);
           used.add(bi.getId());
           mapped++;

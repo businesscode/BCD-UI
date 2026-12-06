@@ -26,6 +26,7 @@ import java.util.Set;
 
 import de.businesscode.bcdui.binding.BindingUtils;
 import de.businesscode.bcdui.binding.Bindings;
+import de.businesscode.bcdui.binding.StandardBindingSet;
 import de.businesscode.bcdui.binding.exc.BindingException;
 import de.businesscode.bcdui.upload.data.UploadControl;
 import de.businesscode.bcdui.upload.data.UploadException;
@@ -101,9 +102,23 @@ public class UploadBindingItemValidate implements IUploadStep {
     // Only its own messages are removed, other steps may write to bcd_dataupload_validation as well
     deleteEarlierIssues();
 
+    // BindingItems the server writes, a mapped column of the file for them is not written and thus not checked, see UploadServerValues
+    UploadServerValues serverValuesStep = UploadServerValues.forUpload(uc, userId);
+    StandardBindingSet targetBs = getDecidedTargetBs();
+    Set<String> serverBRefs = new HashSet<>();
+    if( targetBs != null ) {
+      try {
+        serverBRefs = serverValuesStep.getValues(targetBs, UploadMapping.getMappedBRefs(uc)).keySet();
+      } catch (UnsupportedOperationException ex) {
+        // A write callback declares BindingItems it sets but cannot provide their values for an upload
+        uc.addStepResult(STEP_ID, UploadControl.ReturnCode.ERROR, new JsonLiteral().set("error", ex.getMessage()).set("errorCount", 0).toJSONString());
+        return;
+      }
+    }
+
     // Validating makes only sense for a complete mapping: a decided target, at least one mapped column and all mandatory columns given,
     // otherwise the result would be incomplete. The user completes the mapping first (BCD_UPLOAD_MAPPING), the step is then run again
-    String incomplete = getIncompleteMapping(getFilledBRefs());
+    String incomplete = getIncompleteMapping(serverBRefs);
     if(incomplete != null) {
       uc.addStepResult(STEP_ID, UploadControl.ReturnCode.ERROR, new JsonLiteral().set("error", incomplete).set("errorCount", 0).toJSONString());
       return;
@@ -112,6 +127,10 @@ public class UploadBindingItemValidate implements IUploadStep {
     List<Integer> keyCols = new LinkedList<>();
 
     for(int colNum = 1; colNum <= colCount; colNum++) {
+
+      // Not written, the server value wins
+      if( serverBRefs.contains(uc.getMappingBindingItemAttribute(colNum - 1, "id")) )
+        continue;
 
       // Default is VARCHAR
       int type = Types.VARCHAR;
@@ -154,7 +173,7 @@ public class UploadBindingItemValidate implements IUploadStep {
         // No check possible
       }
 
-       // Not null
+      // Not null
       String nullableString = uc.getMappingBindingItemAttribute(colNum - 1, Bindings.jdbcNullableAttribute);
       try {
         boolean nullable = Integer.parseInt(nullableString) > 0;
@@ -207,7 +226,7 @@ public class UploadBindingItemValidate implements IUploadStep {
   }
 
   /**
-   * @param filledBRefs BindingItems which get a value otherwise, see {@link #getFilledBRefs()}
+   * @param filledBRefs BindingItems which get a value from the server, see UploadServerValues
    * @return why the mapping is not complete for validation, null if it is: no decided target, no mapped column or mandatory columns without value (see UploadMapping)
    * @throws UploadException
    */
@@ -229,13 +248,18 @@ public class UploadBindingItemValidate implements IUploadStep {
   }
 
   /**
-   * BindingItems of the target which get their value not from the file, so they do not count as missing, see {@link #getIncompleteMapping}.
-   * A project filling a mandatory BindingItem in Upload2TargetBs.extend() needs to return it here, otherwise the mapping is considered incomplete and the step ends with ERROR without validating
-   * @return bRefs, none by default
+   * @return the target of the upload, null if it is not decided yet
    * @throws UploadException
    */
-  protected Set<String> getFilledBRefs() throws UploadException {
-    return new HashSet<>();
+  protected StandardBindingSet getDecidedTargetBs() throws UploadException {
+    String targetBsId = uc.getTargetBs();
+    if( targetBsId == null || targetBsId.isEmpty() || targetBsId.contains(UploadHeuristic.PARAM_TARGETBS_SEPARATOR) )
+      return null;
+    try {
+      return Bindings.getInstance().get(targetBsId, null);
+    } catch (BindingException ex) {
+      throw new UploadException(STEP_ID, UploadException.Reason.BINDINGSET_NOT_FOUND, ex);
+    }
   }
 
   /**

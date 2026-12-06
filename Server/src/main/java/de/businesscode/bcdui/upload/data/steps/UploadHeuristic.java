@@ -21,9 +21,10 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Set;
 
 import de.businesscode.bcdui.binding.StandardBindingSet;
 import org.apache.commons.lang3.math.NumberUtils;
@@ -161,15 +162,18 @@ public class UploadHeuristic implements IUploadStep {
       int bestMatchCnt = 0;
       boolean ambiguous = false;
       StringBuilder candidates = new StringBuilder();
+      // The values the server writes, a project may have its own rules, see UploadServerValues
+      UploadServerValues serverValues = UploadServerValues.forUpload(uc, userId);
       for(String targetBsId: allowedTargetBs) {
         StandardBindingSet targetBs = Bindings.getInstance().get(targetBsId, null);
-        int matches = UploadMapping.countHeaderMatches(uc, targetBs);
+        // Columns the server always writes are not mapped, those it fills if not mapped, like a tenant, do not need a column of the file
+        int matches = UploadMapping.countHeaderMatches(uc, targetBs, serverValues.getServerOnlyBRefs(targetBs));
         if(allowedTargetBs.size() == 1) {
           bestMatchId = targetBsId;
           bestMatchCnt = matches;
           continue;
         }
-        if(matches == 0 || UploadMapping.hasMandatoryWithoutHeader(uc, targetBs))
+        if(matches == 0 || UploadMapping.hasMandatoryWithoutHeader(uc, targetBs, serverValues.getFillableBRefs(targetBs)))
           continue;
         candidates.append(candidates.length() > 0 ? "," : "").append(targetBsId).append(":").append(matches);
         // For this BindingSet we found more matching BindingItems than before and also all mandatory fields could be matched -> best assumption so far
@@ -188,10 +192,13 @@ public class UploadHeuristic implements IUploadStep {
       // Map the columns with a matching header, the others are not written. For a file without header row, by position.
       // It is a proposal, the user can change it with BCD_UPLOAD_MAPPING
       List<String> missingColumns = new ArrayList<>();
+      Set<String> serverSet = new HashSet<>();
       if(bestMatchId != null) {
         StandardBindingSet targetBs = Bindings.getInstance().get(bestMatchId, null);
-        bestMatchCnt = UploadMapping.mapProposal(uc, targetBs);
-        missingColumns = UploadMapping.getMissingColumns(uc, targetBs, Collections.emptySet());
+        bestMatchCnt = UploadMapping.mapProposal(uc, targetBs, serverValues.getServerOnlyBRefs(targetBs));
+        // Columns the server fills if not mapped do not need a column of the file, they are listed for the client in serverSetColumns
+        serverSet = serverValues.getFillableBRefs(targetBs);
+        missingColumns = UploadMapping.getMissingColumns(uc, targetBs, serverSet);
       }
 
       // Response
@@ -201,7 +208,10 @@ public class UploadHeuristic implements IUploadStep {
                     : bestMatchId == null ? ReturnCode.ERROR : ReturnCode.OK;
       uc.addStepResult(STEP_ID, rc, new JsonLiteral().set("targetBs", bestMatchId).set("columnCount", bestMatchCnt)
           .set("ambiguous", ambiguous ? "true" : "false").set("candidates", candidates.toString())
-          .set("missingColumns", String.join(", ", missingColumns)).toJSONString());
+          .set("missingColumns", String.join(", ", missingColumns)).set("serverSetColumns", String.join(",", serverSet)).toJSONString());
+    } catch(UnsupportedOperationException ex) {
+      // A write callback of a target declares BindingItems it sets but cannot provide their values for an upload
+      uc.addStepResult(STEP_ID, ReturnCode.ERROR, new JsonLiteral().set("error", ex.getMessage()).toJSONString());
     } catch(BindingException ex) {
       throw new UploadException(STEP_ID, UploadException.Reason.BINDINGSET_NOT_FOUND, ex);
     } finally {

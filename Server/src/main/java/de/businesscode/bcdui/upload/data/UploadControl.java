@@ -27,7 +27,10 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.sql.Types;
+import java.util.Map;
 import java.util.UUID;
+
+import de.businesscode.bcdui.upload.data.steps.IUploadStep;
 
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
@@ -382,6 +385,32 @@ public class UploadControl implements AutoCloseable
   }
 
   /**
+   * The step classes by step id as configured for the UploadServlet, including a project's replacements, see {@link #createStep}
+   * @param stepImpls
+   */
+  public void setStepImpls(Map<String, Class<? extends IUploadStep>> stepImpls) {
+    this.stepImpls = stepImpls;
+  }
+
+  /**
+   * Creates the step configured under the id, for steps using another step which a project may replace, like UploadServerValues
+   * @param stepId
+   * @param userId
+   * @return the step, null if none is configured under the id or no configuration is known
+   * @throws UploadException
+   */
+  public IUploadStep createStep(String stepId, String userId) throws UploadException {
+    Class<? extends IUploadStep> stepImplClass = stepImpls == null ? null : stepImpls.get(stepId);
+    if(stepImplClass == null)
+      return null;
+    try {
+      return stepImplClass.getConstructor(UploadControl.class, String.class).newInstance(this, userId);
+    } catch (Exception ex) {
+      throw new UploadException(stepId, UploadException.Reason.FAILED_INSTANTIATE_STEP, ex);
+    }
+  }
+
+  /**
    * Marks the upload as committed, i.e. its data was transferred to the target table, by setting bcd_dataupload_control.commitTs to now.
    * Called by BCD_UPLOAD_2TARGETBS, custom transfer steps should call it as well.
    * Committed uploads are kept by BCD_UPLOAD_CLEANUP according to {@link de.businesscode.bcdui.upload.data.steps.UploadCleanup#CONFIG_CLEANUP_COMMITTED_DAYS}
@@ -622,6 +651,7 @@ public class UploadControl implements AutoCloseable
   private InputStream fileBlobIs = null;
   private Timestamp commitTs = null;
   private UploadControl.ReturnCode lastStepReturnCode = null;
+  private Map<String, Class<? extends IUploadStep>> stepImpls = null;
 
   // Known after step into bcd_dataupload_rowcol
   private int importColumnCount;
