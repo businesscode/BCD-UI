@@ -846,11 +846,11 @@ jQuery.extend(bcdui.widget,
       if (args.modalBoxType == bcdui.widget.modalBoxTypes.plainText)
         text = args.message;
       else if (args.modalBoxType == bcdui.widget.modalBoxTypes.ok)
-        text = '<div class="bcdModalMessage" ><div class="bcdSuccess"><center><b>' + args.message + '</b></center><div class="bcdButton"><a class="action" id="MB_OkButton"> OK </a></div></div></div>';
+        text = '<div class="bcdModalMessage" ><div class="bcdSuccess"><center><b>' + args.message + '</b></center><center><span class="bcdButton btn-primary action"><a id="MB_OkButton">OK</a></span></center></div></div>';
       else if (args.modalBoxType == bcdui.widget.modalBoxTypes.warning)
-        text = '<div class="bcdModalMessage" ><div class="bcdWarning"><center><b>' + args.message + '</b></center><div class="bcdButton"><a class="action" id="MB_WarningButton"> OK </a></div></div></div>';
+        text = '<div class="bcdModalMessage" ><div class="bcdWarning"><center><b>' + args.message + '</b></center><center><span class="bcdButton btn-primary action"><a id="MB_WarningButton">OK</a></span></center></div></div>';
       else if (args.modalBoxType == bcdui.widget.modalBoxTypes.error)
-        text = '<div class="bcdModalMessage" ><div class="bcdError"><center><b>' + args.message + '</b></center><div class="bcdButton"><a class="action" id="MB_ErrorButton"> OK </a></div></div></div>';
+        text = '<div class="bcdModalMessage" ><div class="bcdError"><center><b>' + args.message + '</b></center><center><span class="bcdButton btn-primary action"><a id="MB_ErrorButton">OK</a></span></center></div></div>';
 
       // take over either created html text or prepared html via id
       bcdui.util.getSingletonElement("bcdModalBoxDiv")
@@ -869,7 +869,8 @@ jQuery.extend(bcdui.widget,
           , closeText: "\u2716"
           , title: args.title
           , open: function() {
-            
+
+            jQuery(".ui-dialog-titlebar-close").removeAttr("title");
             jQuery("#bcdModalBoxDiv").off("click.timeout");
             jQuery("#bcdModalBoxDiv").on("click.timeout", ".action", bcdui.widget.hideModalBox);
 
