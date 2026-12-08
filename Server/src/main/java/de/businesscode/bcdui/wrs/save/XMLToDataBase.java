@@ -38,6 +38,7 @@ import javax.xml.stream.events.StartElement;
 import javax.xml.stream.events.XMLEvent;
 import javax.xml.stream.util.XMLEventConsumer;
 
+import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.apache.logging.log4j.Logger;
 
 import de.businesscode.bcdui.binding.BindingItem;
@@ -129,7 +130,7 @@ public class XMLToDataBase implements XMLEventConsumer {
   }
 
   @Override
-  public void add(XMLEvent event) throws XMLStreamException {
+  public void add(XMLEvent event) throws XMLStreamException, SecurityException {
     try {
       if (event.isStartElement()) {
         characterDataBuffer.setLength(0);
@@ -267,6 +268,11 @@ public class XMLToDataBase implements XMLEventConsumer {
       } catch (Exception e) {
         // As we are in a rollback situation, we do not need to track possible further exceptions
       }
+      // if we got a require_login security exception, throw it so that requestlifecyle is able to identify it
+      SecurityException se = (SecurityException)ExceptionUtils.getThrowableList(ex).stream().filter(SecurityException.class::isInstance).findFirst().orElse(null);
+      if (se != null && se.getCode() == SecurityException.ErrorCode.REQUIRE_LOGIN)
+        throw new SecurityException("Requires Login.", se.getCode());
+
       // Re-throw to trigger rollback
       throw new XMLStreamExceptionImpl("Exception occurred when writing a WRS document to database.", new LocationImpl(event.getLocation()), ex);
     }

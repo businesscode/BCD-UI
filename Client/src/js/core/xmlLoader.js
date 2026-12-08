@@ -404,7 +404,8 @@ bcdui.core.XMLLoader = class
               // test for C00CE00D error code which corresponds to an element used but not declared in the DTD/Schema
               // we can use this to detect a session timeout where the login page (html) is loaded for a differently requested filetype
               // FF & Chrome will run into success in this case
-              if (xhr.domDocument && xhr.domDocument.msxmlImpl && xhr.domDocument.msxmlImpl.parseError && xhr.domDocument.msxmlImpl.parseError.errorCode == -1072898035) {
+              // also show prompt in case of a 401 (unauthorized error code, triggered e.g. by request life cycle by a require login security exception)
+              if (xhr.status == 401 || (xhr.domDocument && xhr.domDocument.msxmlImpl && xhr.domDocument.msxmlImpl.parseError && xhr.domDocument.msxmlImpl.parseError.errorCode == -1072898035)) {
                 bcdui.util.showSessionTimeoutMessage();
                 return;
               }
@@ -494,7 +495,8 @@ bcdui.core.XMLLoader = class
               // test for C00CE00D error code which corresponds to an element used but not declared in the DTD/Schema
               // we can use this to detect a session timeout where the login page (html) is loaded for a differently requested filetype
               // FF & Chrome will run into success in this case
-              if (xhr.domDocument && xhr.domDocument.msxmlImpl && xhr.domDocument.msxmlImpl.parseError && xhr.domDocument.msxmlImpl.parseError.errorCode == -1072898035) {
+              // also show prompt in case of a 401 (unauthorized error code, triggered e.g. by request life cycle by a require login security exception)
+              if (xhr.status == 401 || (xhr.domDocument && xhr.domDocument.msxmlImpl && xhr.domDocument.msxmlImpl.parseError && xhr.domDocument.msxmlImpl.parseError.errorCode == -1072898035)) {
                 bcdui.util.showSessionTimeoutMessage();
                 return;
               }

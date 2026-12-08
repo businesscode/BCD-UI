@@ -57,6 +57,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 
+import de.businesscode.bcdui.subjectsettings.SecurityException;
+
 /**
  * This class is a very first entry point of any requests.
  *
@@ -195,7 +197,12 @@ public class RequestLifeCycleFilter implements Filter {
       if(!response.isCommitted()){
         try {
           final String textStatus;
-          if(ExceptionUtils.indexOfType(ex, AuthorizationException.class) != -1) { // security exception
+          // in case of a security 'require login' exception, set 401
+          SecurityException se = (SecurityException)ExceptionUtils.getThrowableList(ex).stream().filter(SecurityException.class::isInstance).findFirst().orElse(null);
+          if (se != null && se.getCode() == SecurityException.ErrorCode.REQUIRE_LOGIN) {
+            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            textStatus = "Requires Login.";
+          }else if(ExceptionUtils.indexOfType(ex, AuthorizationException.class) != -1) { // security exception
             response.setStatus(HttpServletResponse.SC_FORBIDDEN);
             textStatus = "Forbidden.";
           } else {

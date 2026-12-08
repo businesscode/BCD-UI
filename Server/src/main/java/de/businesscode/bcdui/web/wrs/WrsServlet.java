@@ -35,6 +35,7 @@ import javax.xml.stream.XMLInputFactory;
 
 import de.businesscode.util.xml.SecureXmlFactory;
 
+import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.apache.shiro.SecurityUtils;
@@ -50,7 +51,7 @@ import de.businesscode.bcdui.wrs.load.ISqlGenerator;
 import de.businesscode.bcdui.wrs.load.Wrq2Sql;
 import de.businesscode.bcdui.wrs.load.WrsDataWriter;
 import de.businesscode.bcdui.wrs.save.DataSaver;
-
+import de.businesscode.bcdui.subjectsettings.SecurityException;
 /**
  * Servlet for calling Wrs services
  * GET: It turns a WrsRequest into SQL and returns a Wrs document with wrs:R rows
@@ -146,7 +147,7 @@ public class WrsServlet extends HttpServlet {
    * @see jakarta.servlet.http.HttpServlet#doGet(jakarta.servlet.http.HttpServletRequest, jakarta.servlet.http.HttpServletResponse)
    */
   @Override
-  protected void doGet(HttpServletRequest request, final HttpServletResponse response) throws ServletException, IOException {
+  protected void doGet(HttpServletRequest request, final HttpServletResponse response) throws ServletException, SecurityException, IOException {
 
     // Max rows is default or overwritten on user level with SubjectSetting bcdWrs:maxRows
 	  int maxRows = maxRowsDefault;
@@ -189,6 +190,11 @@ public class WrsServlet extends HttpServlet {
     } catch (InvocationTargetException e) {
       throw new ServletException("InvocationTargetException while processing the WRS-request.", e.getCause());  // Trigger rollback
     } catch (Exception e) {
+      // if we got a require_login security exception, throw it so that requestlifecyle is able to identify it
+      SecurityException se = (SecurityException)ExceptionUtils.getThrowableList(e).stream().filter(SecurityException.class::isInstance).findFirst().orElse(null);
+      if (se != null && se.getCode() == SecurityException.ErrorCode.REQUIRE_LOGIN)
+        throw new SecurityException("Requires Login.", se.getCode());
+
       throw new ServletException("Exception while processing the WRS-request.", e); // Trigger rollback
     } finally {
       try {

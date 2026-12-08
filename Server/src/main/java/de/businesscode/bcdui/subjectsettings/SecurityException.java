@@ -22,7 +22,20 @@ package de.businesscode.bcdui.subjectsettings;
 public class SecurityException extends RuntimeException {
   private static final long serialVersionUID = 1L;
 
+  public enum ErrorCode { REQUIRE_LOGIN, OTHER }
+
+  private final ErrorCode code;
+
+  public ErrorCode getCode() {
+    return code;
+  }
   public SecurityException(String defaultMessage){
     super(defaultMessage);
+    this.code = ErrorCode.OTHER;
   }
+  public SecurityException(String defaultMessage, ErrorCode code) {
+    super();
+    this.code = code;
+  }
+
 }

@@ -91,7 +91,8 @@ public class SecurityHelper {
     Subject subject = SecurityUtils.getSubject();
 
     if(subject == null || !subject.isAuthenticated()){
-      throw new SecurityException("Attempted to check operation name " + forOperationName + ", but the user is not authenticated!");
+      // mark security exception as 'require login'
+      throw new SecurityException("Attempted to check operation name " + forOperationName + ", but the user is not authenticated!", SecurityException.ErrorCode.REQUIRE_LOGIN);
     }
 
     Operation op = findOperation(security, forOperationName);
