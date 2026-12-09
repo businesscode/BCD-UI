@@ -743,6 +743,11 @@
             xPath expression relative to 'optionsModelXPath' providing values for the parent, this should correspond to the same data type as the value of the options model. 
           </Doc>
         </Param>
+        <Param name="optionsModelRelativeDescriptionXPath" type="xPath">
+          <Doc>
+            xPath expression relative to 'optionsModelXPath' providing description values, they get added as title attributes to the elements. 
+          </Doc>
+        </Param>
         <Param name="doSortOptions" type="boolean" default="false">
           <Doc>Can be set to 'true' if the options should be sorted using the 'sortOptionsFunction' function. This is disabled per default to avoid CPU wasting.</Doc>
         </Param>

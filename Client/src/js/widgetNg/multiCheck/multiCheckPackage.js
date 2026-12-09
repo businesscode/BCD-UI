@@ -56,6 +56,7 @@
       , optionsModelXPath: optionsConfig.xPath
       , optionsModelRelativeValueXPath: this.options.optionsModelRelativeValueXPath
       , optionsModelRelativeParentXPath: this.options.optionsModelRelativeParentXPath
+      , optionsModelRelativeDescriptionXPath: this.options.optionsModelRelativeDescriptionXPath
       };
 
       this.element.data("_config_", this.config);
@@ -285,11 +286,12 @@
         const caption = node.nodeValue || node.text;
         let parent = config.optionsModelRelativeParentXPath ? node.selectSingleNode(config.optionsModelRelativeParentXPath) : null;
         let value = config.optionsModelRelativeValueXPath ? node.selectSingleNode(config.optionsModelRelativeValueXPath) : null;
+        let description = config.optionsModelRelativeDescriptionXPath ? node.selectSingleNode(config.optionsModelRelativeDescriptionXPath) : null;
         value = (value != null)
           ? value.nodeValue || value.text
           : caption;
         ids.push(value);
-        return { id: value, caption: bcdui.util.escapeHtml(caption), parentId: parent != null ? parent.text : "", selected: available.indexOf(value) != -1 };
+        return { description: description != null ? bcdui.util.escapeHtml(description.text) : "", id: value, caption: bcdui.util.escapeHtml(caption), parentId: parent != null ? parent.text : "", selected: available.indexOf(value) != -1 };
       }).map(function(e) {
           // set childs with not exsiting parents to root
           if (ids.indexOf(e.parentId) == -1)
@@ -325,7 +327,8 @@
       const renderTree = function(item, id) {
         const curId = id + "_" + item.index;
         const checked = item.selected ? " checked " : "";
-        const itemHtml = "<span bcdLoCase='"+item.caption.toLowerCase().replace(/&#39;/g, "'").replace(/'/g, "\uE0F0")+"'><input type='checkbox' id='"+curId+"'"+checked+"><label for='"+curId+"'>" + item.caption + "</label></span>";
+        const description = item.description ? ` title='${item.description}'` : "";
+        const itemHtml = "<span bcdLoCase='"+item.caption.toLowerCase().replace(/&#39;/g, "'").replace(/'/g, "\uE0F0")+"'><input type='checkbox' id='"+curId+"'"+checked+"><label for='"+curId+"' " + description + ">" + item.caption + "</label></span>";
         let childHtml = "<ul>";
         item.childs.forEach(function(child) {
           childHtml += renderTree(child, id);
