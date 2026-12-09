@@ -249,7 +249,7 @@
             targetHtml.find(".bcdItems").find("[bcdLoCase]").each(function(i, e) {
               let doHide = selectedItems.indexOf(jQuery(e).attr("bcdLoCase")) == -1;
               if (doHide && self.options.showChildsOnSearch)
-                doHide = jQuery(e).closest(".bcdParent").find("> .bcdShowItem").length == 0 
+                doHide = jQuery(e).closest("ul").closest(".bcdParent").find("> .bcdShowItem").length == 0 
               jQuery(e).addClass(doHide ? "bcdHideItem" : "bcdShowItem");
             });
           }
