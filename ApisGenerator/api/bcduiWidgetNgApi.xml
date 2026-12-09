@@ -749,6 +749,21 @@
         <Param name="singleSelect" type="boolean" default="false">
           <Doc>Can be set to 'true' if you want to limit the selection to one item only.</Doc>
         </Param>
+        <Param name="isExpanded" type="boolean" default="false">
+          <Doc>Can be set to 'true' if you want to always show the selection list.</Doc>
+        </Param>
+        <Param name="showChildsOnSearch" type="boolean" default="false">
+          <Doc>Can be set to 'true' if you want to see all children elements of a matched parent even if they themselves not necessarily match.</Doc>
+        </Param>
+        <Param name="showButtons" type="string" default="showSelectedOnly selectVisible clearVisisble selectAll clearAll">
+          <Doc>Defines which buttons are shown in the footer. Use a spaec separated list of showSelectedOnly selectVisible clearVisisble selectAll clearAll or false if no buttons should be shown</Doc>
+        </Param>
+        <Param name="syncParent" type="boolean" default="false">
+          <Doc>Can be set to 'true' if you want that a parent item get unticked if a child gets unticked and if all childs are ticked, the parent gets ticked, too.</Doc>
+        </Param>
+        <Param name="disableCtrlSingleSelect" type="boolean" default="false">
+          <Doc>Can be set to 'true' if a ctrl+click should not only affect the current element</Doc>
+        </Param>
       </Api>
 
       <Api name="sideBySideChooser" extends="widget">

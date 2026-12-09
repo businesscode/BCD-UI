@@ -44,6 +44,8 @@
       this.i18nClearVisible = bcdui.util.escapeHtml(bcdui.i18n.syncTranslateFormatMessage({msgid: "bcd_widget_multiCheck_clearVisible"}) || "Uncheck Shown");
       this.i18nShowSelectedOnly = bcdui.util.escapeHtml(bcdui.i18n.syncTranslateFormatMessage({msgid: "bcd_widget_multiCheck_showSelectedOnly"}) || "Show selected only");
 
+      this.options.showButtons = (this.options.showButtons === false || this.options.showButtons.toLowerCase().trim() == "false") ? "" : this.options.showButtons || "showSelectedOnly selectVisible clearVisisble selectAll clearAll";
+
       let multiCheckBox = this._createMultiCheckBox();
 
       const optionsConfig = bcdui.factory._extractXPathAndModelId(this.options.optionsModelXPath);
@@ -57,7 +59,7 @@
       };
 
       this.element.data("_config_", this.config);
-      
+
       this.options.wildcard = this.options.wildcard || "startswith";
       this.keypressSelector = this.options.wildcard == "startswith" ? "^=" : this.options.wildcard == "contains" ? "*=" : "$=";
 
@@ -111,7 +113,10 @@
         this.config.optionsModel.onChange(function() {
           // reset hide/show part
           jQuery(this.options.targetHtml).find(".bcdHeader  i").removeClass("bcdUp").addClass("bcdDown");
-          jQuery(this.options.targetHtml).find(".bcdLower").hide();
+
+          if (! this.options.isExpanded)
+            jQuery(this.options.targetHtml).find(".bcdLower").hide();
+
           // and rebuild inner part 
           this._fillMultiCheckBox(this.config);
         }.bind(this));
@@ -142,11 +147,13 @@
           , this.config.targetModelXPath);
 
         // readd events
-        this.element.off("click");
-        this.element.on("click", ".bcdHeader", function(event) {
-          jQuery(event.target).closest(".bcdMultiCheck").find(".bcdHeader i").toggleClass("bcdUp bcdDown");
-          jQuery(event.target).closest(".bcdMultiCheck").find(".bcdLower").toggle(); 
-        });
+        if (!this.options.isExpanded) {
+          this.element.off("click");
+          this.element.on("click", ".bcdHeader", function(event) {
+            jQuery(event.target).closest(".bcdMultiCheck").find(".bcdHeader i").toggleClass("bcdUp bcdDown");
+              jQuery(event.target).closest(".bcdMultiCheck").find(".bcdLower").toggle(); 
+          });
+        }
         this.element.find(".bcdSearch").off("click");
         this.element.find(".bcdSearch").on("click", ".bcdClear", function(event) {
           jQuery(event.target).parent().find("input").val("");
@@ -158,37 +165,62 @@
         this.element.find(".bcdItems").off("click");
         this.element.find(".bcdItems").on("click", "input:visible", function(event) {
           const targetHtml = jQuery(event.target).closest(".bcdMultiCheck").parent();
+          const isChecked = event.target.checked;
           if (self.options.singleSelect) {
-            const isChecked = event.target.checked;
             jQuery(event.target).closest(".bcdItems").find("input").prop('checked', false);
             if (isChecked)
               jQuery(event.target).prop('checked', true);
           }
-          else if (! event.ctrlKey)
-            jQuery(event.target).closest("li").find("ul").find("input:visible").prop('checked', event.target.checked);
+          else if (! event.ctrlKey || self.options.disableCtrlSingleSelect) {
+            jQuery(event.target).closest("li").find("ul").find("input:visible").prop('checked', isChecked);
+          }
+          
+          if (self.options.syncParent) {
+            if (!isChecked) {
+              let parent = jQuery(event.target).closest(".bcdParent");
+              while (parent.length > 0) {
+                parent.find("input").first().prop('checked', isChecked);
+                parent = parent.parent().closest(".bcdParent");
+              }
+            }
+            else {
+              let parent = jQuery(event.target).closest(".bcdParent");
+              while (parent.length > 0) {
+                const hasUnchecked = parent.find("ul").find("input[type='checkbox']").is(":not(:checked)");
+                if (!hasUnchecked)
+                  parent.find("input").first().prop('checked', isChecked);
+                else
+                  break;
+                parent = parent.parent().closest(".bcdParent");
+              }
+            }
+          }
+
           self.internal = true;
           bcdui.widgetNg.multiCheck._update(targetHtml);
         });
         
         const targetHtml = jQuery(this.element);
 
-        let hideTimeout = null;
-        targetHtml.off("mouseenter");
-        targetHtml.on("mouseenter", function() {
-          if (hideTimeout != null) {
-            clearTimeout(hideTimeout);
-            hideTimeout = null;
-          }
-        });
-        targetHtml.off("mouseleave");
-        targetHtml.on("mouseleave", function() {
-          if (hideTimeout != null)
-            clearTimeout(hideTimeout);
-          hideTimeout = setTimeout(function() {
-            jQuery(this.options.targetHtml).find(".bcdHeader i").removeClass("bcdUp").addClass("bcdDown");
-            jQuery(this.options.targetHtml).find(".bcdLower").hide();
-          }.bind(this), 1000);
-        }.bind(this));
+        if (!this.options.isExpanded) {
+          let hideTimeout = null;
+          targetHtml.off("mouseenter");
+          targetHtml.on("mouseenter", function() {
+            if (hideTimeout != null) {
+              clearTimeout(hideTimeout);
+              hideTimeout = null;
+            }
+          });
+          targetHtml.off("mouseleave");
+          targetHtml.on("mouseleave", function() {
+            if (hideTimeout != null)
+              clearTimeout(hideTimeout);
+            hideTimeout = setTimeout(function() {
+              jQuery(this.options.targetHtml).find(".bcdHeader i").removeClass("bcdUp").addClass("bcdDown");
+              jQuery(this.options.targetHtml).find(".bcdLower").hide();
+            }.bind(this), 1000);
+          }.bind(this));
+        }
         
         
         const inputField = targetHtml.find(".bcdSearch input");
@@ -215,7 +247,10 @@
           const selectedItems = Array.from(targetHtml.find(".bcdItems").find("[bcdLoCase" + self.keypressSelector + "'" + iValue.replace(/&#39;/g, "'").replace(/'/g, "\uE0F0") + "']")).map(function(e) { return jQuery(e).attr("bcdloCase"); });
           if (selectedItems.length > 0 || iValue.length > 0) {
             targetHtml.find(".bcdItems").find("[bcdLoCase]").each(function(i, e) {
-              jQuery(e).addClass(selectedItems.indexOf(jQuery(e).attr("bcdLoCase")) == -1 ? "bcdHideItem" : "bcdShowItem");
+              let doHide = selectedItems.indexOf(jQuery(e).attr("bcdLoCase")) == -1;
+              if (doHide && self.options.showChildsOnSearch)
+                doHide = jQuery(e).closest(".bcdParent").find("> .bcdShowItem").length == 0 
+              jQuery(e).addClass(doHide ? "bcdHideItem" : "bcdShowItem");
             });
           }
           targetHtml.find(".bcdItems").find(".bcdParent").each(function(i, e) {
@@ -315,10 +350,21 @@
      * @private
      */
     _createMultiCheckBox: function(){
-      const header = "<div class='bcdHeader bcdFormControl form-control'><span class='bcdCount'></span><i class='bcdDown'></i></i></div>";
+      const header = "<div class='bcdHeader bcdFormControl form-control'><span class='bcdCount'></span>" + (this.options.isExpanded ? "" : "<i class='bcdDown'></i>") + "</i></div>";
       const search = "<div class='bcdSearch'><span class='bcdSearchCount'><input placeholder='"+this.i18nPleaseType+"' class='bcdFormControl form-control' type='text'></input></span><i class='bcdClear'></i><i class='bcdFind'></i></div>";
-      const footer = this.options.singleSelect ? "" : "<div class='bcdFooter'><bcd-checkboxNg label='"+this.i18nShowSelectedOnly+"' targetModelXPath='"+this.switchTargetModelXPath+"' skin='switch'></bcd-checkboxNg><bcd-buttonNg bcdActionId='selectVisible' caption='"+this.i18nSelectVisible+"' onClickAction='bcdui.widgetNg.multiCheck._buttonClickAction'></bcd-buttonNg><bcd-buttonNg bcdActionId='clearVisible' caption='"+this.i18nClearVisible+"' onClickAction='bcdui.widgetNg.multiCheck._buttonClickAction'></bcd-buttonNg><bcd-buttonNg bcdActionId='selectAll' caption='"+this.i18nSelectAll+"' onClickAction='bcdui.widgetNg.multiCheck._buttonClickAction'></bcd-buttonNg><bcd-buttonNg bcdActionId='clearAll' caption='"+this.i18nClearAll+"' onClickAction='bcdui.widgetNg.multiCheck._buttonClickAction'></bcd-buttonNg><span></div>";
-      return jQuery("<div class='bcdMultiCheck'" + (this.options.disabled ? " disabled" : "") + " tabindex='" + (this.options.tabIndex ? this.options.tabIndex : "1") + "' id='multiCheck_" + this.options.id + "'>"+header+"<div style='display:none' class='bcdLower bcdFormControl form-control'>"+search+"<div class='bcdItems'></div>"+footer+"</div></div>");
+      
+      const buttons = {
+        showSelectedOnly: "<bcd-checkboxNg label='"+this.i18nShowSelectedOnly+"' targetModelXPath='"+this.switchTargetModelXPath+"' skin='switch'></bcd-checkboxNg>"
+      , selectVisible: "<bcd-buttonNg bcdActionId='selectVisible' caption='"+this.i18nSelectVisible+"' onClickAction='bcdui.widgetNg.multiCheck._buttonClickAction'></bcd-buttonNg>"
+      , clearVisisble: "<bcd-buttonNg bcdActionId='clearVisible' caption='"+this.i18nClearVisible+"' onClickAction='bcdui.widgetNg.multiCheck._buttonClickAction'></bcd-buttonNg>"
+      , selectAll: "<bcd-buttonNg bcdActionId='selectAll' caption='"+this.i18nSelectAll+"' onClickAction='bcdui.widgetNg.multiCheck._buttonClickAction'></bcd-buttonNg>"
+      , clearAll: "<bcd-buttonNg bcdActionId='clearAll' caption='"+this.i18nClearAll+"' onClickAction='bcdui.widgetNg.multiCheck._buttonClickAction'></bcd-buttonNg>"
+      }
+
+      const showButtons = this.options.showButtons.split(" ").filter(function(e) { return buttons[e]; }).map(function(e) { return buttons[e]; }).join("");
+      const footer = this.options.singleSelect && showButtons ? "" : "<div class='bcdFooter'>" + showButtons + "</div>";
+      const show = ! this.options.isExpanded ? "style='display:none'" : "style='position:static'";
+      return jQuery("<div class='bcdMultiCheck'" + (this.options.disabled ? " disabled" : "") + " tabindex='" + (this.options.tabIndex ? this.options.tabIndex : "1") + "' id='multiCheck_" + this.options.id + "'>"+header+"<div " + show + " class='bcdLower bcdFormControl form-control'>"+search+"<div class='bcdItems'></div>"+footer+"</div></div>");
     },
 
     /**
