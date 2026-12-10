@@ -24,6 +24,7 @@ import java.util.Map;
 import java.util.Set;
 
 import org.apache.commons.dbutils.QueryRunner;
+import org.apache.commons.dbutils.handlers.ScalarHandler;
 
 import de.businesscode.bcdui.binding.Bindings;
 import de.businesscode.bcdui.binding.StandardBindingSet;
@@ -198,13 +199,21 @@ public class Upload2TargetBs implements IUploadStep {
       sep = ", ";
     }
 
+    // The data rows of the upload, i.e. without the header row
+    StringBuilder dataRowsBuff = new StringBuilder();
+    dataRowsBuff.append("    WHERE $rowCol.uploadId = ?  ");
+    if( uc.hasHeaderRow() != null && uc.hasHeaderRow() )
+      dataRowsBuff.append("    AND $rowCol.rowNumber > (select min(a.$rowCol.rowNumber_) from $rowCol.plainTableName as a WHERE a.$rowCol.uploadId_ = $rowCol.uploadId) ");
+
     insSqlBuff.append("  INSERT INTO $target.plainTableName ( ").append(insListBuff.toString()).append(" ) ");
     insSqlBuff.append("  SELECT ").append(fromListBuff).append(" FROM $rowCol ");
-    insSqlBuff.append("    WHERE $rowCol.uploadId = ?  ");
-    if( uc.hasHeaderRow() != null && uc.hasHeaderRow() )
-      insSqlBuff.append("    AND $rowCol.rowNumber > (select min(a.$rowCol.rowNumber_) from $rowCol.plainTableName as a WHERE a.$rowCol.uploadId_ = $rowCol.uploadId) ");
+    insSqlBuff.append(dataRowsBuff);
     insSqlBuff.append(" AND $rowCol.rowNumber NOT IN ( SELECT $val.rowNumber FROM $val WHERE $val.uploadId = $rowCol.uploadId AND $val.severity >= ").append(UploadBindingItemValidate.Severity.ERROR.getValue()).append(" )");
     String insSql = new SQLEngine().transform(insSqlBuff.toString());
+
+    // Number of data rows, to tell whether all of them were written. Empty rows of the file are not staged and do not count
+    String countSql = new SQLEngine().transform("#set( $rowCol = $bindings.bcd_dataupload_rowcol ) SELECT COUNT(*) FROM $rowCol " + dataRowsBuff);
+    final int dataRowCount = ((Number) new QueryRunner(true).query(con, countSql, new ScalarHandler<>(), uploadId)).intValue();
 
     params.add(uploadId);
 
@@ -214,9 +223,8 @@ public class Upload2TargetBs implements IUploadStep {
     uc.setCommitTs(this.stepId);
 
     // Write back the step
-    int rowCount = uc.getImportRowCount();
-    ReturnCode rc = rowCount == 0 || inserted < rowCount ? ReturnCode.INFO : ReturnCode.OK;
-    uc.addStepResult(this.stepId, rc, new JsonLiteral().set("insertedRows", inserted).set("rowCount", rowCount).set("notAllowedRows", notAllowedRows).toJSONString());
+    ReturnCode rc = dataRowCount == 0 || inserted < dataRowCount ? ReturnCode.INFO : ReturnCode.OK;
+    uc.addStepResult(this.stepId, rc, new JsonLiteral().set("insertedRows", inserted).set("rowCount", dataRowCount).set("notAllowedRows", notAllowedRows).toJSONString());
   }
 
   /**
