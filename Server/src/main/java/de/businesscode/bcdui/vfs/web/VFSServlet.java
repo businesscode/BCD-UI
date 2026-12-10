@@ -23,6 +23,7 @@ import java.sql.SQLException;
 import java.text.MessageFormat;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.LinkedList;
 
 import jakarta.servlet.ServletConfig;
@@ -388,14 +389,9 @@ public class VFSServlet extends HttpServlet {
 
       SQLEngine sqle = new SQLEngine();
       try {
-        StringBuilder sb = new StringBuilder();
-        for(String uri : uris){
-          sb.append("'");
-          sb.append(uri);
-          sb.append("',");
-        }
-        sb.setLength(sb.length()-1);
-        new QueryRunner(true).update(this.con, MessageFormat.format(sqle.transform(SQL_DELETE_FILES), sb.toString()) );
+        // The uris come from the request, so they are bound as parameters, one ? per uri
+        String placeholders = String.join(",", Collections.nCopies(uris.size(), "?"));
+        new QueryRunner(true).update(this.con, MessageFormat.format(sqle.transform(SQL_DELETE_FILES), placeholders), uris.toArray() );
       } catch (SQLException e) {
         try {
           this.con.rollback();
