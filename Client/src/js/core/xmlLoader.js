@@ -599,11 +599,27 @@ bcdui.core.XMLLoader = class
      */
     _getDocumentElementAttributes(/* String */ serializedDoc)
     {
-      var matches = serializedDoc.match("<([^:]+:)?\\w+\\s+([^>]+)>");
-      if( !matches )
+      // The prolog is skipped, its text may look like a tag, like "<!-- sub-select in wrq:Calc -->"
+      var fromRoot = this._splitProlog(serializedDoc).fromRoot;
+      // Avoid attributes of children of root elements without own attributes being copied to the root
+      var matches = fromRoot.match(/<([\w.-]+:)?[\w.-]+(?:\s+([^>]*))?>/);
+      if( !matches || !matches[2] )
         return {};
       var attributes = (matches[2] + " ").split(/["']( |\n|\/ $)/); // '/ $' happens in case of an empty element <../>, the space between / and $ is the one added in this line
       return attributes.reduce( function(map, val) { if (val) { var p = val.indexOf("="); if(p!=-1) map[val.substr(0, p).trim()] = val.substr(p+2); } return map;}, {} );
+    }
+
+    /**
+     * Splits a serialized document into its prolog, i.e. whitespace, comments, processing instructions and a DOCTYPE before the root,
+     * and the rest starting with the root's start tag. Text of the prolog may look like a tag, so the root is to be searched in fromRoot only
+     * @param {string} serializedDoc
+     * @return {{prolog: string, fromRoot: string}} prolog + fromRoot is serializedDoc
+     * @private
+     */
+    _splitProlog(/* String */ serializedDoc)
+    {
+      var prolog = serializedDoc.match(/^(?:\s|<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<!DOCTYPE[^>]*>)*/)[0];
+      return { prolog: prolog, fromRoot: serializedDoc.substring(prolog.length) };
     }
 
 

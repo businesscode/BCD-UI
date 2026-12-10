@@ -359,14 +359,18 @@ Element.prototype.__defineSetter__("text", function(txt)
  */
 bcdui.core.browserCompatibility._addDefaultNamespacesToDocumentElement = function(serializedDoc)
 {
-  // PrefixArray to hold all words, followed by : but not by :: (axes) or by :/ (url)
-  var prefixArray = serializedDoc.match(/\b([\w-]+)(?=:(?![:/]))/g);
+  // The root is searched and replaced after the prolog only, comments there may contain text looking like a tag
+  var parts = bcdui.core.xmlLoader._splitProlog(serializedDoc);
+  var fromRoot = parts.fromRoot;
+
+  // PrefixArray to hold all words, followed by : but not by :: (axes) or by :/ (url). Comments need no namespace declarations
+  var prefixArray = fromRoot.replace(/<!--[\s\S]*?-->/g, "").match(/\b([\w-]+)(?=:(?![:/]))/g);
   if(! prefixArray)
     return serializedDoc;
   prefixArray = prefixArray.reduce(function(a, b) { if(a.indexOf(b)===-1) a.push(b); return a; }, []);
 
   // Existing attributes
-  var documentAttributes = bcdui.core.xmlLoader._getDocumentElementAttributes(serializedDoc);
+  var documentAttributes = bcdui.core.xmlLoader._getDocumentElementAttributes(fromRoot);
 
   // Add all referenced well-known namespaces (identified by well-known prefix), remove unused
   for (var nsName in bcdui.core.xmlConstants.namespaces) {
@@ -376,7 +380,7 @@ bcdui.core.browserCompatibility._addDefaultNamespacesToDocumentElement = functio
     else
       delete documentAttributes["xmlns:"+nsName]; // get rid of all well-known but unused namespaces
   }
-  var m = serializedDoc.match(/<([\w-]+:)?([\w-]+)\W/); // [1] will be the first prefix (or undefined), [2] will be the top level tag
+  var m = fromRoot.match(/<([\w-]+:)?([\w-]+)\W/); // [1] will be the first prefix (or undefined), [2] will be the top level tag
 
   // New Root elem keeps name and prefix, gets its attributes back and gets all default namespaces on top
   var newElem = "<" + (m[1]||"") + m[2];
@@ -384,9 +388,9 @@ bcdui.core.browserCompatibility._addDefaultNamespacesToDocumentElement = functio
     newElem += " " + attrName + "=\"" + documentAttributes[attrName] + "\"";
   }
   // Close the tag, treating empty tags and opening tags correctly
-  var endOfRoot = serializedDoc.match(new RegExp("<" + (m[1]||"") + m[2] + "\\s*([^>]*)"))[0];
+  var endOfRoot = fromRoot.match(new RegExp("<" + (m[1]||"") + m[2] + "\\s*([^>]*)"))[0];
   newElem += endOfRoot.substring(endOfRoot.length-1) == "/" ? "/>" : ">";
 
-  // Replace the first occurrence of the tag
-  return serializedDoc.replace(new RegExp("<" + (m[1]||"") + m[2] + "\\s*([^>]*)>"), newElem);
+  // Replace the root's start tag, the prolog stays as it is
+  return parts.prolog + fromRoot.replace(new RegExp("<" + (m[1]||"") + m[2] + "\\s*([^>]*)>"), newElem);
 };
