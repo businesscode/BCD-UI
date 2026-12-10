@@ -110,6 +110,12 @@ public class ZipLet extends HttpServlet {
   
   private static final int _zipLetURLLimit = 3500;
 
+  /**
+   * Upper limit for the size of a decompressed document, protects against decompression bombs
+   * Data is sent by the client and decompressed even for anonymous requests, see UnZipFilter
+   */
+  private static final int MAX_UNCOMPRESSED_SIZE = 2 * 1024 * 1024;
+
 
   /**
    * The 64 characters used for the encoding.
@@ -482,9 +488,31 @@ public class ZipLet extends HttpServlet {
       } else {
         result.append(c);
       }
+
+      // Tokens can refer to earlier tokens, so the result can grow much faster than the input
+      if (result.length() > MAX_UNCOMPRESSED_SIZE)
+        throw new IllegalArgumentException("Decompressed document exceeds the limit of " + MAX_UNCOMPRESSED_SIZE + " characters");
     }
 
     return result.toString();
+  }
+
+  /**
+   * Reads the stream fully, but not more than MAX_UNCOMPRESSED_SIZE bytes
+   * @param in The stream with the decompressed data
+   * @return The bytes read
+   * @throws IOException If reading fails or the limit is exceeded
+   */
+  private static byte[] readLimited(InputStream in) throws IOException {
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    byte[] buffer = new byte[8192];
+    int read;
+    while ((read = in.read(buffer)) != -1) {
+      if (out.size() + read > MAX_UNCOMPRESSED_SIZE)
+        throw new IOException("Decompressed document exceeds the limit of " + MAX_UNCOMPRESSED_SIZE + " bytes");
+      out.write(buffer, 0, read);
+    }
+    return out.toByteArray();
   }
 
   /**
@@ -526,6 +554,9 @@ public class ZipLet extends HttpServlet {
     int offset = encodedBytes.indexOf('-');
     if (offset <= 0) return new byte[0];
     int size = Integer.parseInt(encodedBytes.substring(0, offset++), 16);
+    // The size is given by the client, it cannot exceed what the encoded characters (6 bit each) can hold
+    if (size < 0 || size > (encodedBytes.length() - offset) * 6L / 8 + 1)
+      throw new IllegalArgumentException("Encoded data does not match its declared size");
     byte[] result = new byte[size];
 
     int b1, b2;
@@ -584,7 +615,7 @@ public class ZipLet extends HttpServlet {
     }
 
     Document doc = builder.parse(new ByteArrayInputStream(new String(
-        IOUtils.toByteArray(new GZIPInputStream(new ByteArrayInputStream(decodeBytes(compressed)))), "UTF-8").getBytes("UTF-8")));
+        readLimited(new GZIPInputStream(new ByteArrayInputStream(decodeBytes(compressed)))), "UTF-8").getBytes("UTF-8")));
     return doc;
   }
 
