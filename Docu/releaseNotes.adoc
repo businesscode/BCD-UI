@@ -43,7 +43,6 @@ ___
   controlled by `bcdui/bnd/wrsAttributes` and `bcdui/bnd/wrsMetaAttribute` in web.xml like the attributes of the BindingItems
 * Security fix, SubjectFilters on write: for update and delete, values limited by SubjectFilters are enforced in the WHERE clause,
   even if not part of the key or `ignore="update"` is set on them. Can be overwritten with a custom write callback on the BindingSet
-* Requests failing with a BCD-UI `SecurityException`, like a missing permission or a value not allowed by SubjectFilters, are answered with HTTP 403 instead of 500
 * Data upload
     - New request parameter `bcdUploadTargets` of `UploadServlet` returns the BindingSets the current user may upload into
     - Upload targets are now defined on server by BindingSets defining the security operation `upload`,
@@ -60,6 +59,8 @@ ___
       Values of the target's write callbacks like `WrsModificationCallback` are written, projects add their own in `UploadServerValues.addValues()`
 
 .Incompatibilities:
+* Data access via BindingSets (Wrq requests, saving) denied by SubjectSettings answers 401 if not logged in (client shows the relogin prompt) and 403 if logged in but not permitted, was 500
+* Compressed documents sent by the client, like `guiStatusGZ` (guiStatus and request documents) or `zipInfo`, are rejected if they exceed 2 MB when decompressed
 * In web.xml, add new env entries `bcdui/bnd/wrsAttributes` and `bcdui/bnd/wrsMetaAttribute`, see `Server/configFiles/WebContent/WEB-INF/web.xml` for backward compatible defaults
 * `bcdui/bnd/wrsAttributes` and `bcdui/bnd/wrsMetaAttribute` in web.xml now also control which attributes of the BindingSet are delivered at `wrs:Header/wrs:BindingSet`,
   except `id` (always the element's text), `table`, `dbSourceName` and `allowSelectAllColumns`

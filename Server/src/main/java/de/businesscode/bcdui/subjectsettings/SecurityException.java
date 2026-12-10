@@ -34,7 +34,7 @@ public class SecurityException extends RuntimeException {
     this.code = ErrorCode.OTHER;
   }
   public SecurityException(String defaultMessage, ErrorCode code) {
-    super();
+    super(defaultMessage);
     this.code = code;
   }
 

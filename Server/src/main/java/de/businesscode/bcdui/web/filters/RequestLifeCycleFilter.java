@@ -183,6 +183,7 @@ public class RequestLifeCycleFilter implements Filter {
     } catch (Throwable ex) {
       /*
        * We got an Exception in the user code so we make a rollback now.
+       * Also Errors like OutOfMemoryError are handled here, otherwise Tomcat's error page may show their stack trace to the client
        */
       String msg = ex.getMessage(); // we could also loop through all causes look for a msg, but this should be sufficient
       // all exceptions thrown during a request will be logged to the database (if that functionality is enabled)
@@ -202,7 +203,7 @@ public class RequestLifeCycleFilter implements Filter {
           if (se != null && se.getCode() == SecurityException.ErrorCode.REQUIRE_LOGIN) {
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
             textStatus = "Requires Login.";
-          }else if(ExceptionUtils.indexOfType(ex, AuthorizationException.class) != -1) { // security exception
+          }else if(ExceptionUtils.indexOfType(ex, AuthorizationException.class) != -1 || se != null) { // Security exception of Shiro or of BCD-UI, like a missing permission or a value not allowed by SubjectFilters
             response.setStatus(HttpServletResponse.SC_FORBIDDEN);
             textStatus = "Forbidden.";
           } else {
