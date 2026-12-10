@@ -527,4 +527,15 @@
   <welcome-file-list>
     <welcome-file>index.html</welcome-file>
   </welcome-file-list>
+
+  <!--
+    Errors not handled by RequestLifeCycleFilter, like in filters running before it, show this page instead of the servlet container's one,
+    which may contain a stack trace and the server version.
+    For Tomcat, also hide them for all other cases in server.xml, in the Host element:
+    <Valve className="org.apache.catalina.valves.ErrorReportValve" showReport="false" showServerInfo="false"/>
+  -->
+  <error-page>
+    <exception-type>java.lang.Throwable</exception-type>
+    <location>/error.html</location>
+  </error-page>
 </web-app>

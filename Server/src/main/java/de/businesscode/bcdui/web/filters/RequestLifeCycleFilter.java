@@ -180,7 +180,7 @@ public class RequestLifeCycleFilter implements Filter {
     try {
       chain.doFilter(request, response);
       Configuration.getInstance().closeAllConnections(false);
-    } catch (Exception ex) {
+    } catch (Throwable ex) {
       /*
        * We got an Exception in the user code so we make a rollback now.
        */
