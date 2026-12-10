@@ -167,13 +167,17 @@ public class UploadBindingItemValidate implements IUploadStep {
         break;
       }
 
-      // JDBC Display size
-      String displaySizeString = uc.getMappingBindingItemAttribute(colNum - 1, Bindings.jdbcColumnDisplaySizeAttribute);
-      try {
-        int displaySize = Integer.parseInt(displaySizeString);
-        errorCount += applyCheck(colNum, Check.MAX_LENGTH, displaySize);
-      } catch (Exception e) {
-        // No check possible
+      // JDBC Display size, the maximum length of text columns only. For other types it is a formatting width (like 7 for an Oracle DATE),
+      // they are covered by the type checks above. 0 means unknown, like VARCHAR on DuckDB, there a maximum length needs to be set in the BindingSet
+      if(type == Types.VARCHAR || type == Types.CHAR) {
+        String displaySizeString = uc.getMappingBindingItemAttribute(colNum - 1, Bindings.jdbcColumnDisplaySizeAttribute);
+        try {
+          int displaySize = Integer.parseInt(displaySizeString);
+          if(displaySize > 0)
+            errorCount += applyCheck(colNum, Check.MAX_LENGTH, displaySize);
+        } catch (Exception e) {
+          // No check possible
+        }
       }
 
       // Not null, unless an empty value gets the only value allowed by the SubjectFilters when written
