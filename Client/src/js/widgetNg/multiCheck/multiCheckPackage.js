@@ -43,6 +43,10 @@
       this.i18nSelectVisible = bcdui.util.escapeHtml(bcdui.i18n.syncTranslateFormatMessage({msgid: "bcd_widget_multiCheck_selectVisible"}) || "Check Shown");
       this.i18nClearVisible = bcdui.util.escapeHtml(bcdui.i18n.syncTranslateFormatMessage({msgid: "bcd_widget_multiCheck_clearVisible"}) || "Uncheck Shown");
       this.i18nShowSelectedOnly = bcdui.util.escapeHtml(bcdui.i18n.syncTranslateFormatMessage({msgid: "bcd_widget_multiCheck_showSelectedOnly"}) || "Show selected only");
+      if (this.options.searchPlaceholder)
+        this.i18nPleaseType = bcdui.util.escapeHtml(this.options.searchPlaceholder.indexOf(bcdui.i18n.TAG) == 0 ? bcdui.i18n.syncTranslateFormatMessage({msgid:this.options.searchPlaceholder}) : this.options.searchPlaceholder);
+      if (this.options.searchLabel)
+        this.i18nSearchLabel = bcdui.util.escapeHtml(this.options.searchLabel.indexOf(bcdui.i18n.TAG) == 0 ? bcdui.i18n.syncTranslateFormatMessage({msgid:this.options.searchLabel}) : this.options.searchLabel);
 
       this.options.showButtons = (this.options.showButtons === false || this.options.showButtons.toLowerCase().trim() == "false") ? "" : this.options.showButtons || "showSelectedOnly selectVisible clearVisisble selectAll clearAll";
 
@@ -152,7 +156,7 @@
           this.element.off("click");
           this.element.on("click", ".bcdHeader", function(event) {
             jQuery(event.target).closest(".bcdMultiCheck").find(".bcdHeader i").toggleClass("bcdUp bcdDown");
-              jQuery(event.target).closest(".bcdMultiCheck").find(".bcdLower").toggle(); 
+            jQuery(event.target).closest(".bcdMultiCheck").find(".bcdLower").toggle(); 
           });
         }
         this.element.find(".bcdSearch").off("click");
@@ -354,7 +358,8 @@
      */
     _createMultiCheckBox: function(){
       const header = "<div class='bcdHeader bcdFormControl form-control'><span class='bcdCount'></span>" + (this.options.isExpanded ? "" : "<i class='bcdDown'></i>") + "</i></div>";
-      const search = "<div class='bcdSearch'><span class='bcdSearchCount'><input placeholder='"+this.i18nPleaseType+"' class='bcdFormControl form-control' type='text'></input></span><i class='bcdClear'></i><i class='bcdFind'></i></div>";
+      const searchLabel = this.i18nSearchLabel ? `<label>${this.i18nSearchLabel}</label>` : "";
+      const search = `<div class='bcdSearch'><span class='bcdSearchCount'>${searchLabel}<input placeholder='${this.i18nPleaseType}' class='bcdFormControl form-control' type='text'></input><i class="bcdClear"></i><i class="bcdFind"></i></span></div>`;
       
       const buttons = {
         showSelectedOnly: "<bcd-checkboxNg label='"+this.i18nShowSelectedOnly+"' targetModelXPath='"+this.switchTargetModelXPath+"' skin='switch'></bcd-checkboxNg>"
@@ -367,7 +372,10 @@
       const showButtons = this.options.showButtons.split(" ").filter(function(e) { return buttons[e]; }).map(function(e) { return buttons[e]; }).join("");
       const footer = this.options.singleSelect && showButtons ? "" : "<div class='bcdFooter'>" + showButtons + "</div>";
       const show = ! this.options.isExpanded ? "style='display:none'" : "style='position:static'";
-      return jQuery("<div class='bcdMultiCheck'" + (this.options.disabled ? " disabled" : "") + " tabindex='" + (this.options.tabIndex ? this.options.tabIndex : "1") + "' id='multiCheck_" + this.options.id + "'>"+header+"<div " + show + " class='bcdLower bcdFormControl form-control'>"+search+"<div class='bcdItems'></div>"+footer+"</div></div>");
+      const infoAtBottom = this.options.infoPos == "bottom";
+      const buttonsAtTop = this.options.buttonPos == "top";
+
+      return jQuery("<div class='bcdMultiCheck'" + (this.options.disabled ? " disabled" : "") + " tabindex='" + (this.options.tabIndex ? this.options.tabIndex : "1") + "' id='multiCheck_" + this.options.id + "'>" + (!infoAtBottom ? header : "") +"<div " + show + " class='bcdLower bcdFormControl form-control'>" + search + (buttonsAtTop ? footer : "") + "<div class='bcdItems'></div>" + (! buttonsAtTop ? footer : "") + "</div>" + (infoAtBottom ? header : "") +"</div>");
     },
 
     /**

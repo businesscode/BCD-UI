@@ -2184,7 +2184,7 @@ input[type='color'] { width: 3em; height: 2em; padding: .1em .3em; margin: 0;}
     position: absolute;
     cursor: pointer;
     right: 0;
-    top: .1em;
+    bottom: 2.2em;
 
     &:after {
       font-family: 'Font Awesome 5 Free', sans-serif;
@@ -2258,12 +2258,12 @@ input[type='color'] { width: 3em; height: 2em; padding: .1em .3em; margin: 0;}
 
   .bcdHeader, .bcdSearch {
     vertical-align: middle;
-    position: relative;
   }
   
   .bcdSearchCount {
     padding-right: 0 !important;
     input { padding-right: 3.5em; }
+    position: relative;
   }
   .bcdSearchCount, .bcdCount {
     display: inline-block;

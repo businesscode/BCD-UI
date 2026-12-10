@@ -769,6 +769,18 @@
         <Param name="disableCtrlSingleSelect" type="boolean" default="false">
           <Doc>Can be set to 'true' if a ctrl+click should not only affect the current element</Doc>
         </Param>
+        <Param name="searchPlaceholder" type="i18nToken" default="\uE0FFbcd_chipsChooser_please_type">
+          <Doc>Placeholder for the search input field</Doc>
+        </Param>
+        <Param name="searchLabel" type="i18nToken" default="">
+          <Doc>Label for the search input field</Doc>
+        </Param>
+        <Param name="buttonPos" type="string" default="bottom">
+          <Doc>Can be set to 'bottom' or 'top' to specify where the buttons should be shown</Doc>
+        </Param>
+        <Param name="infoPos" type="string" default="top">
+          <Doc>Can be set to 'bottom' or 'top' to specify where the information (dropdown if expandable) should be shown</Doc>
+        </Param>
       </Api>
 
       <Api name="sideBySideChooser" extends="widget">

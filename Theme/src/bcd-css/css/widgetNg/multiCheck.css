@@ -34,7 +34,7 @@
     position: absolute;
     cursor: pointer;
     right: 0;
-    top: 0.1em;
+    bottom: 2.2em;
 
     &::after {
       font-family: 'Font Awesome 5 Free', sans-serif;
@@ -148,11 +148,11 @@
 .bcdMultiCheck .bcdHeader,
 .bcdMultiCheck .bcdSearch {
   vertical-align: middle;
-  position: relative;
 }
 
 .bcdMultiCheck .bcdSearchCount {
   padding-right: 0 !important;
+  position: relative;
 }
 
 .bcdMultiCheck .bcdSearchCount input {
