@@ -230,6 +230,8 @@ public class WrqCalc2Sql
         // Read the sub-select
         SqlFromSubSelect sqlFromSubSelect = SqlFromSubSelect.getInstance(wrqInfo.currentSelect.getWrqQueryBuilder(), wrqInfo.getCurrentSelect(), child);
         boundVariables.addAll(sqlFromSubSelect.getBoundVariables());
+        // Our select uses the BindingSets of the sub-select as well, so they also need to pass the read permission check
+        wrqInfo.getCurrentSelect().getResolvedBindingSets().addAll(sqlFromSubSelect.getResolvedBindingSets());
         sql.append(" ( ").append(sqlFromSubSelect.getSelectStatement().getStatement()).append(" ) ");
       } else
         throw new Exception("Invalid element in calc :'"+child.getLocalName()+"'");
