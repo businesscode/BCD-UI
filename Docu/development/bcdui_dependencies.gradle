@@ -36,7 +36,7 @@ dependencies {
   // For BCD-UI we list all jars we need during compile and runtime explicitly here
   // We do not want any additionally declared transitive dependencies
   // these dependencies are also used to build BCD-UI
-  implementation  ('commons-codec:commons-codec:1.22.0') { transitive = false }                // BCDUI-Config
+  implementation  ('commons-codec:commons-codec:1.23.0') { transitive = false }                // BCDUI-Config
 
   implementation  ('org.apache.commons:commons-csv:1.14.1') { transitive = false }             // UploadToRow
   implementation  ('commons-dbutils:commons-dbutils:1.8.1') { transitive = false }             // UploadNormalize
@@ -47,8 +47,8 @@ dependencies {
   implementation  ('commons-logging:commons-logging:1.4.0') { transitive = false }             // DataBaseFileProvider
   implementation  ('org.apache.commons:commons-vfs2:2.10.0') { transitive = false }             // DatbaseFileProvider etc
 
-  implementation  ('org.apache.logging.log4j:log4j-api:2.26.0') { transitive = false }         // SubjectSettings
-  implementation  ('org.apache.logging.log4j:log4j-core:2.26.0') { transitive = false }        // BcdUIApplicationListener
+  implementation  ('org.apache.logging.log4j:log4j-api:2.26.1') { transitive = false }         // SubjectSettings
+  implementation  ('org.apache.logging.log4j:log4j-core:2.26.1') { transitive = false }        // BcdUIApplicationListener
   implementation  ('net.sf.ehcache:ehcache-core:2.6.11') { transitive = false }                // Cache                    // 3.x would require additional shiro work (3.10.8)
   implementation  ('com.opencsv:opencsv:5.12.0') { transitive = false }                           // CVSWriter
   implementation  ('org.apache.poi:poi:5.5.1') { transitive = false }                          // UploadToRowColExcel
@@ -91,8 +91,8 @@ dependencies {
   runtimeOnly     ('org.jvnet.staxex:stax-ex:2.1.0') { transitive = false }                     // SoapFault
 
   // Additionally needed only during runtime
-  runtimeOnly     ('org.apache.logging.log4j:log4j-slf4j2-impl:2.26.0') { transitive = false }   // actual implementation of slf4j using log4j
-  runtimeOnly     ('org.apache.logging.log4j:log4j-1.2-api:2.26.0') { transitive = false }       // needed ?  used to divert some 3rd party calls from log4j 1.x to 2.x ?
+  runtimeOnly     ('org.apache.logging.log4j:log4j-slf4j2-impl:2.26.1') { transitive = false }   // actual implementation of slf4j using log4j
+  runtimeOnly     ('org.apache.logging.log4j:log4j-1.2-api:2.26.1') { transitive = false }       // needed ?  used to divert some 3rd party calls from log4j 1.x to 2.x ?
 
   runtimeOnly     ('commons-beanutils:commons-beanutils:1.11.0') { transitive = false }          // runtime only, needed by shiro
   runtimeOnly     ('org.owasp.encoder:encoder:1.4.0') { transitive = false }                     // runtime only, needed by shiro
