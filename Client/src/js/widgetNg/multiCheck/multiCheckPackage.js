@@ -48,7 +48,7 @@
       if (this.options.searchLabel)
         this.i18nSearchLabel = bcdui.util.escapeHtml(this.options.searchLabel.indexOf(bcdui.i18n.TAG) == 0 ? bcdui.i18n.syncTranslateFormatMessage({msgid:this.options.searchLabel}) : this.options.searchLabel);
 
-      this.options.showButtons = (this.options.showButtons === false || this.options.showButtons.toLowerCase().trim() == "false") ? "" : this.options.showButtons || "showSelectedOnly selectVisible clearVisisble selectAll clearAll";
+      this.options.showButtons = (this.options.showButtons === false || (this.options.showButtons && this.options.showButtons.toLowerCase().trim() == "false")) ? "" : this.options.showButtons || "showSelectedOnly selectVisible clearVisisble selectAll clearAll";
 
       let multiCheckBox = this._createMultiCheckBox();
 
