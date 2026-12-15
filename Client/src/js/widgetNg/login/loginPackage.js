@@ -127,13 +127,13 @@
 
       // Login form handling
       loginForm
-      .on("submit", () => {
+      .off("submit").on("submit", () => {
         // suppress submission, is handled in JS/XHR
         return false;
-      }).on("click",".role-login-action", () => { // handle form submission, also executed upon form SUBMIT event, even if submission not allowed due to CORS
+      }).off("click", ".role-login-action").on("click",".role-login-action", () => { // handle form submission, also executed upon form SUBMIT event, even if submission not allowed due to CORS
         loginForm.trigger("bcd-login"); //
         return false;
-      }).on("bcd-login", () => {
+      }).off("bcd-login").on("bcd-login", () => {
         if(loginForm._bcd_login_pending){
           return true;
         }
