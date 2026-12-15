@@ -297,13 +297,13 @@ public class RequestLifeCycleFilter implements Filter {
       try {
         org.apache.shiro.session.Session shiroSession = SecurityUtils.getSubject() != null ? SecurityUtils.getSubject().getSession(false) : null;
         if (shiroSession != null) {
-          String userName = (String) shiroSession.getAttribute("BCD_LOGIN_USER");
-          LOGIN_RESULTS result = (LOGIN_RESULTS) shiroSession.getAttribute("BCD_LOGIN_RESULT");
-          if (userName != null && result != null) {
-            shiroSession.removeAttribute("BCD_LOGIN_USER");
-            shiroSession.removeAttribute("BCD_LOGIN_RESULT");
-            final LoginSqlLogger.LogRecord record = new LoginSqlLogger.LogRecord(sessionId, request.getHeader("user-agent"), getRemoteAddr(request), userName, result);
-            virtLoggerLogin.info(record); // was level DEBUG
+          String userName = (String) shiroSession.removeAttribute("BCD_LOGIN_USER");
+          if (userName != null) {
+            LOGIN_RESULTS result = (LOGIN_RESULTS) shiroSession.removeAttribute("BCD_LOGIN_RESULT");
+            if (result != null) {
+              final LoginSqlLogger.LogRecord record = new LoginSqlLogger.LogRecord(sessionId, request.getHeader("user-agent"), getRemoteAddr(request), userName, result);
+              virtLoggerLogin.info(record); // was level DEBUG
+            }
           }
         }
       }
