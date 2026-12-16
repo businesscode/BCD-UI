@@ -81,12 +81,18 @@ task bcduiGensrcJaxb {
     ant.taskdef(name: 'xjc', classname: 'com.sun.tools.xjc.XJCTask', classpath: configurations.antLib.asPath)
 
     file(taskDestDirName).mkdirs()
-
-    genJaxbTypes.each { xsdName ->
-      delete taskDestDirName+'de/businesscode/$xsdName/config'
-      ant.xjc( destdir: taskDestDirName ) {
-        ant.schema file: "$bcdXsdDir/$xsdName-1.0.0.xsd"
+    // We want the comments in the generated Java sources in english
+    def oldLocale = Locale.default
+    Locale.setDefault(Locale.ENGLISH)
+    try {
+      genJaxbTypes.each { xsdName ->
+        delete "$taskDestDirName/de/businesscode/$xsdName/config" 
+        ant.xjc( destdir: taskDestDirName ) {
+          schema( file: "$bcdXsdDir/$xsdName-1.0.0.xsd" )
+        }
       }
+    } finally {
+      Locale.setDefault(oldLocale)
     }
   }
 }
