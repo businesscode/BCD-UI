@@ -3302,6 +3302,18 @@ bcdui.component.grid.Grid = class extends bcdui.core.Renderer
         }.bind(this));
       }
 
+      // refresh on window resize
+      let resizeTimeout = null;
+      jQuery(window).off(`resize.${this.id}`).on(`resize.${this.id}`, function(event) {
+        if (resizeTimeout != null)
+          clearTimeout(resizeTimeout);
+        resizeTimeout = setTimeout(function() {
+          resizeTimeout = null;
+          if (this.hotInstance)
+            this.hotInstance.render();
+        }.bind(this), 250);
+      }.bind(this));
+
       //--------------------
       // Create the tooltip (chain)
       args.tooltipChain = typeof args.tooltipChain !== "undefined" ? args.tooltipChain : bcdui.contextPath+"/bcdui/js/component/grid/gridTooltip.xslt";
