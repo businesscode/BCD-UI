@@ -237,7 +237,7 @@ public class BCDUIConfig extends HttpServlet {
     writer.println("bcdui.logging.console = 'Start '+new Date()+'\\n';");
     writer.println("bcdui.logging.pageStartTs = new Date().getTime();");
     if(PageSqlLogger.getInstance().isEnabled()) {
-      writer.println("fetch ('" +getServletContext().getContextPath() + "/bcdui/logging/pageAccess?pageUrl='+encodeURIComponent(window.location.origin + window.location.pathname)+'&pageHash=" + pageHash + "');");
+      writer.println("fetch ('" +getServletContext().getContextPath() + "/bcdui/logging/pageAccess?pageUrl='+encodeURIComponent(window.location.href)+'&pageHash=" + pageHash + "');");
     }
     writer.println("bcdui.browserCompatibility = (function(){");
     writer.println("var ua = navigator.userAgent;");
