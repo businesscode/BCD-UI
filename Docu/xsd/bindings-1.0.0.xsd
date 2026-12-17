@@ -129,7 +129,7 @@
 
   <xs:complexType name="TypeBindingInclude">
     <xs:annotation><xs:documentation>
-      A subset of BindingSet, only used to be included in a BindignSet via xi:include.
+      A subset of BindingSet, only used to be included in a BindingSet via xi:include.
       In some aspects similar to an abstract base class.
     </xs:documentation></xs:annotation>
     <xs:sequence>
@@ -329,7 +329,8 @@
       <xs:element name="Operation" minOccurs="1" maxOccurs="unbounded">
         <xs:annotation>
           <xs:documentation>
-            the operation defining the permission (shiros context) to the named operation supported by implementation.
+            the operation defining the permission (shiro's context) to the named operation supported by implementation.
+            It is applied when accessed directly, in sub-selects and joins etc. It is not applied for BindingSets joined as bnd:Relations.
           </xs:documentation>
         </xs:annotation>
         <xs:complexType>

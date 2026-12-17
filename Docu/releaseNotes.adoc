@@ -21,7 +21,8 @@ ___
 * Tooltip, fixed showing old validation tt content when switching field either by mouse or tab
 * New bcdui.component.chart.createChartFromWrs for auto-charts
 * ColumnFilter widget, supporting general filters, not only single values, reworked layout (review css), data type specific input only
-* DataProvider: new `saveData()`, a Promise based sibling of `fetchData()` for saving, it rejects with `lastFailureStatus`, whose jqXHR gives the HTTP status like 403
+* DataProvider: new `saveData()`, a Promise based sibling of `fetchData()` for saving, it rejects with `lastFailureStatus`, whose jqXHR gives the HTTP status like 403. 
+  New param`fetchData({ reload: true })` loads the data again
 
 .Server:
 * BindingSet: Added `bnd:BindingDefaults` for inheriting BindingItem attributes defaults based on their id
@@ -59,6 +60,7 @@ ___
       Values of the target's write callbacks like `WrsModificationCallback` are written, projects add their own in `UploadServerValues.addValues()`
 
 .Incompatibilities:
+* Removed entries from messages.xml that are not used by BCD-UI. Check whether your project uses them.
 * Data access via BindingSets (Wrq requests, saving) denied by SubjectSettings answers 401 if not logged in (client shows the relogin prompt) and 403 if logged in but not permitted, was 500
 * Compressed documents sent by the client, like `guiStatusGZ` (guiStatus and request documents) or `zipInfo`, are rejected if they exceed 2 MB when decompressed
 * In web.xml, add new env entries `bcdui/bnd/wrsAttributes` and `bcdui/bnd/wrsMetaAttribute`, see `Server/configFiles/WebContent/WEB-INF/web.xml` for backward compatible defaults
