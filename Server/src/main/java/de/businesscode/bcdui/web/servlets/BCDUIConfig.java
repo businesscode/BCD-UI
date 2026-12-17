@@ -64,7 +64,6 @@ public class BCDUIConfig extends HttpServlet {
   private static final long serialVersionUID = 1L;
   private static final String clientConfigFilePath="/WEB-INF/clientLog.properties";
   private Logger log = LogManager.getLogger(this.getClass());
-  private final Logger virtLoggerPage = LogManager.getLogger("de.businesscode.bcdui.logging.virtlogger.page");
   private static final String saxonSefDir;
   static {
     Object saxon = BareConfiguration.getInstance().getConfigurationParameterOrNull(Configuration.SAXON_SEF_DIR);
@@ -237,7 +236,9 @@ public class BCDUIConfig extends HttpServlet {
     writer.println("bcdui.logging = bcdui.logging || new Object();");
     writer.println("bcdui.logging.console = 'Start '+new Date()+'\\n';");
     writer.println("bcdui.logging.pageStartTs = new Date().getTime();");
-
+    if(PageSqlLogger.getInstance().isEnabled()) {
+      writer.println("fetch ('" +getServletContext().getContextPath() + "/bcdui/logging/pageAccess?pageUrl='+encodeURIComponent(window.location.origin + window.location.pathname)+'&pageHash=" + pageHash + "');");
+    }
     writer.println("bcdui.browserCompatibility = (function(){");
     writer.println("var ua = navigator.userAgent;");
     writer.println("var isOpera = Object.prototype.toString.call(window.opera) == '[object Opera]';");
@@ -262,12 +263,6 @@ public class BCDUIConfig extends HttpServlet {
     writer.println("ieVersion:        msIEversion != null && msIEversion < tridentVersion ? msIEversion : tridentVersion");
     writer.println("}");
     writer.println("})();");
-
-    // log page
-    if(PageSqlLogger.getInstance().isEnabled()) {
-      final PageSqlLogger.LogRecord logRecord = new PageSqlLogger.LogRecord(sessionId, request.getHeader("Referer"), pageHash);
-      virtLoggerPage.info(logRecord); // was level DEBUG
-    }
   }
 
   /**

@@ -36,6 +36,7 @@ import org.apache.shiro.UnavailableSecurityManagerException;
 import org.apache.shiro.authz.AuthorizationException;
 import org.apache.shiro.subject.Subject;
 
+import de.businesscode.bcdui.logging.PageSqlLogger;
 import de.businesscode.bcdui.logging.LoginSqlLogger;
 import de.businesscode.bcdui.logging.LoginSqlLogger.LOGIN_RESULTS;
 import de.businesscode.bcdui.logging.SessionSqlLogger;
@@ -89,6 +90,7 @@ public class RequestLifeCycleFilter implements Filter {
   private final Logger virtLoggerSession = LogManager.getLogger("de.businesscode.bcdui.logging.virtlogger.session");
   private final Logger virtLoggerLogin = LogManager.getLogger("de.businesscode.bcdui.logging.virtlogger.login");
   private final Logger virtLoggerError = LogManager.getLogger("de.businesscode.bcdui.logging.virtlogger.error");
+  private final Logger virtLoggerPage = LogManager.getLogger("de.businesscode.bcdui.logging.virtlogger.page");
 
   /**
    * tells if given request is issued for logging transceiver
@@ -282,6 +284,20 @@ public class RequestLifeCycleFilter implements Filter {
         final SessionSqlLogger.LogRecord record = new SessionSqlLogger.LogRecord(sessionId, request.getHeader("user-agent"), getRemoteAddr(request));
         virtLoggerSession.info(record); // was level DEBUG
       }
+    }
+
+    // log page
+    if (request.getRequestURI().contains("/bcdui/logging/pageAccess")) {
+      if(PageSqlLogger.getInstance().isEnabled()) {
+        String logHash = request.getParameter("pageHash");
+        String logUrl = request.getParameter("pageUrl");
+        if (logHash != null && logUrl != null && !logHash.trim().isEmpty() && !logUrl.trim().isEmpty()) {
+          final PageSqlLogger.LogRecord logRecord = new PageSqlLogger.LogRecord(sessionId, logUrl.trim(), logHash.trim());
+          virtLoggerPage.info(logRecord); // was level DEBUG
+        }
+      }
+      response.setStatus(HttpServletResponse.SC_OK);
+      response.setContentLength(0);
     }
 
     // log login once
