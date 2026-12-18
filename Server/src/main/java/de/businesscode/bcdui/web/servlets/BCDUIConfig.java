@@ -114,6 +114,7 @@ public class BCDUIConfig extends HttpServlet {
     // IIS has a limit also for http request URLs, i.e. data requests
     writer.println("  , serverHasRequestUrlLimit: " + environmentValue.toString());
 
+    boolean isAuthenticated = false;
     // write authenticate information
     try {
       final Subject subject = SecurityUtils.getSubject();
@@ -126,7 +127,9 @@ public class BCDUIConfig extends HttpServlet {
           shiroSession.setAttribute(SubjectPreferences.COOKIE_PERMISSION_MAP_SESSION_ATTRIBUTE, cookieMap);
       }
 
-      if(subject.isAuthenticated() ) {
+      isAuthenticated = subject.isAuthenticated();
+
+      if(isAuthenticated ) {
         String userLogin = SecurityHelper.getUserLogin(subject);
         userLogin = (userLogin == null) ? "null" : "'" + StringEscapeUtils.escapeEcmaScript(userLogin) + "'";
         String userId = SecurityHelper.getUserId(subject);
@@ -154,7 +157,7 @@ public class BCDUIConfig extends HttpServlet {
       // write bcdClient security settings as bcdui.config.clientRights object values
       writer.println("  , clientRights: {");
 
-      ArrayList<String> sortedPerms = new ArrayList<>(subject.isAuthenticated() ? new HashSet<>(SecurityHelper.getPermissions(subject, "bcdClient")) : new HashSet<>());
+      ArrayList<String> sortedPerms = new ArrayList<>(isAuthenticated ? new HashSet<>(SecurityHelper.getPermissions(subject, "bcdClient")) : new HashSet<>());
       Collections.sort(sortedPerms);
       
       if (! sortedPerms.isEmpty()) {
@@ -236,7 +239,7 @@ public class BCDUIConfig extends HttpServlet {
     writer.println("bcdui.logging = bcdui.logging || new Object();");
     writer.println("bcdui.logging.console = 'Start '+new Date()+'\\n';");
     writer.println("bcdui.logging.pageStartTs = new Date().getTime();");
-    if(PageSqlLogger.getInstance().isEnabled()) {
+    if(isAuthenticated && PageSqlLogger.getInstance().isEnabled()) {
       writer.println("fetch ('" +getServletContext().getContextPath() + "/bcdui/logging/pageAccess?pageUrl='+encodeURIComponent(window.location.href)+'&pageHash=" + pageHash + "');");
     }
     writer.println("bcdui.browserCompatibility = (function(){");
